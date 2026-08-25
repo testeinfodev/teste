@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Projeto IFA - Física, Óptica e Aplicativo Assistivo Completo</title>
+    
+    <!-- Bibliotecas de Inteligência Artificial para Câmera Real (TensorFlow.js + COCO-SSD) -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"></script>
+
+    <style>
+        :root {
+            --bg-body: #f4f7f6;
+            --text-color: #1a1a1a;
+            --card-bg: #ffffff;
+            --primary: #0056b3;
+            --primary-hover: #003d80;
+            --accent-green: #28a745;
+            --accent-red: #dc3545;
+            --accent-blue: #17a2b8;
+            --border-color: #cccccc;
+            --font-size-base: 18px;
+        }
+
+        body.high-contrast {
+            --bg-body: #000000;
+            --text-color: #ffff00;
+            --card-bg: #121212;
+            --primary: #ffff00;
+            --primary-hover: #ffffff;
+            --accent-green: #00ff00;
+            --accent-red: #ff0000;
+            --accent-blue: #00ffff;
+            --border-color: #ffff00;
+        }
+
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: var(--font-size-base);
+            background-color: var(--bg-body);
+            color: var(--text-color);
+            line-height: 1.6;
+            margin: 0; padding: 0;
+            transition: background 0.3s, color 0.3s;
+        }
+
+        /* BARRA SUPERIOR DE ACESSIBILIDADE FIXA */
+        header {
+            background-color: var(--card-bg);
+            border-bottom: 4px solid var(--primary);
+            padding: 12px;
+            position: sticky; top: 0; z-index: 1000;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+
+        .accessibility-nav {
+            display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+            max-width: 1100px; margin: 0 auto;
+        }
+
+        .btn {
+            background-color: var(--primary); color: #ffffff; border: 2px solid currentColor;
+            padding: 12px 18px; font-size: 1rem; font-weight: bold; border-radius: 8px;
+            cursor: pointer; min-height: 48px; min-width: 48px;
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        }
+
+        body.high-contrast .btn { color: #000000; }
+        .btn:hover, .btn:focus { outline: 3px solid #ffbf00; background-color: var(--primary-hover); }
+        .btn-danger { background-color: var(--accent-red); }
+        .btn-success { background-color: var(--accent-green); }
+        .btn-info { background-color: var(--accent-blue); color: #fff; }
+
+        main { max-width: 1100px; margin: 20px auto; padding: 0 15px; }
+        
+        section {
+            background: var(--card-bg); padding: 25px; margin-bottom: 30px;
+            border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); border: 2px solid var(--border-color);
+        }
+
+        h1, h2, h3 { color: var(--primary); margin-top: 0; }
+        body.high-contrast h1, body.high-contrast h2, body.high-contrast h3 { color: var(--text-color); }
+
+        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+        .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px; }
+
+        .context-card {
+            border: 2px solid var(--primary); padding: 15px; border-radius: 8px;
+            background-color: rgba(0,0,0,0.02);
+        }
+
+        .svg-container { width: 100%; overflow-x: auto; text-align: center; margin: 15px 0; }
+        svg { max-width: 100%; height: auto; background-color: #ffffff; border: 2px solid var(--primary); border-radius: 8px; }
+
+        .badge-group { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 15px; }
+        .badge {
+            background-color: var(--primary); color: #ffffff; padding: 8px 16px;
+            border-radius: 20px; font-weight: bold; font-size: 0.95rem;
+        }
+        body.high-contrast .badge { color: #000000; }
+
+        /* VÍDEO E CANVAS DA CÂMERA */
+        .video-wrapper { position: relative; width: 100%; max-width: 500px; margin: 0 auto; }
+        video { width: 100%; border-radius: 8px; border: 2px solid var(--primary); background-color: #000; }
+        canvas#detectionCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+
+        /* CAIXA DE TRANSCRIÇÃO */
+        textarea {
+            width: 100%; height: 180px; font-size: 1.1rem; padding: 12px;
+            box-sizing: border-box; background-color: var(--bg-body); color: var(--text-color);
+            border: 2px solid var(--primary); border-radius: 8px; resize: vertical; margin-top: 10px;
+        }
+
+        .status-box {
+            padding: 15px; border-radius: 8px; font-weight: bold; font-size: 1.05rem; margin-top: 12px;
+            border: 2px solid var(--border-color); background-color: rgba(0,0,0,0.04); min-height: 48px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- BARRA FIXA DE ACESSIBILIDADE -->
+    <header role="banner">
+        <div class="accessibility-nav">
+            <strong>♿ Acessibilidade:</strong>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button class="btn" onclick="changeFontSize(2)" aria-label="Aumentar Fonte">A+</button>
+                <button class="btn" onclick="changeFontSize(-2)" aria-label="Diminuir Fonte">A-</button>
+                <button class="btn" onclick="toggleContrast()" aria-label="Alternar Contraste">Alto Contraste</button>
+                <button class="btn" onclick="readAloudPage()" aria-label="Ler Tela Toda">🔊 Ler Tela</button>
+                <button class="btn btn-danger" onclick="stopVoice()" aria-label="Parar Leitura">Parar Voz</button>
+            </div>
+        </div>
+    </header>
+
+    <main id="main-content">
+        
+        <!-- 1. EXPLICAÇÃO TEÓRICA -->
+        <section aria-labelledby="sec-caminho-luz">
+            <h1 id="sec-caminho-luz">1. Qual o caminho que a luz faz em um desenho?</h1>
+            <p>
+                Em física, a luz em um desenho é representada por raios de luz que viajam em linha reta, refletem nos objetos e chegam aos olhos.
+            </p>
+            <p>
+                Raios saindo de um local e incidindo o desenho sendo refletido quando bate no objeto, a luz rebate e muda de direção (reflexão difusa ou especular), espalhando-se pelo ambiente e revelando a forma do desenho. então nos olhos há a detecção onde parte desses raios refletidos segue diretamente até o olho de quem está olhando o desenho, permitindo a visão da cena.
+            </p>
+        </section>
+
+        <!-- 2. ÓPTICA NOS CONTEXTOS -->
+        <section aria-labelledby="sec-contextos">
+            <h2 id="sec-contextos">2. Como a Óptica Pode Ser Aplicada nos Contextos</h2>
+            <div class="grid-4">
+                <div class="context-card">
+                    <h3>🏠 Residencial</h3>
+                    <p>Espelhos planos/convexos para ampliação de ambientes, iluminação natural focalizada por dutos e uso de lentes corretivas (óculos) para leitura.</p>
+                </div>
+                <div class="context-card">
+                    <h3>🏢 Comercial</h3>
+                    <p>Espelhos de vigilância panorâmica em lojas, leitores de código de barras a laser e refletores para iluminação de destaque.</p>
+                </div>
+                <div class="context-card">
+                    <h3>🏫 Escolar</h3>
+                    <p>Projetores multimídia, microscópios ópticos em laboratórios de biologia/física e adaptações acessíveis com lupas para alunos com baixa visão.</p>
+                </div>
+                <div class="context-card">
+                    <h3>🏭 Industrial</h3>
+                    <p>Sensores ópticos de presença infravermelhos em esteiras, máquinas de corte/solda a laser de precisão e redes de comunicação via fibra óptica.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. GADGET ASSISTIVO -->
+        <section aria-labelledby="sec-gadget">
+            <h2 id="sec-gadget">3. Gadget Assistivo: Uso de Lentes e Câmeras do Celular</h2>
+            <p>Representação simplificada do caminho óptico da luz através da lente convergente do celular até formar a imagem no sensor interno.</p>
+
+            <div class="svg-container">
+                <svg viewBox="0 0 650 230" role="img" aria-label="Diagrama dos raios luminosos da câmera formando imagem invertida no sensor">
+                    <line x1="10" y1="115" x2="640" y2="115" stroke="#777" stroke-dasharray="6,6" stroke-width="2" />
+                    
+                    <ellipse cx="325" cy="115" rx="16" ry="85" fill="rgba(0, 86, 179, 0.25)" stroke="#0056b3" stroke-width="3"/>
+                    <text x="300" y="20" fill="#0056b3" font-weight="bold" font-size="14">Lente do Celular</text>
+
+                    <line x1="110" y1="115" x2="110" y2="45" stroke="#28a745" stroke-width="6" />
+                    <polygon points="104,45 116,45 110,30" fill="#ffc107" />
+                    <text x="75" y="25" fill="#28a745" font-weight="bold" font-size="14">Objeto (Real)</text>
+
+                    <line x1="530" y1="115" x2="530" y2="155" stroke="#dc3545" stroke-width="6" />
+                    <polygon points="524,155 536,155 530,167" fill="#ffc107" />
+                    <text x="490" y="190" fill="#dc3545" font-weight="bold" font-size="14">Sensor Câmera</text>
+
+                    <line x1="110" y1="45" x2="325" y2="45" stroke="#ff0000" stroke-width="2.5" />
+                    <line x1="325" y1="45" x2="530" y2="155" stroke="#ff0000" stroke-width="2.5" />
+                    <line x1="110" y1="45" x2="530" y2="155" stroke="#0000ff" stroke-width="2.5" />
+                </svg>
+            </div>
+
+            <div class="badge-group">
+                <span class="badge">Natureza: REAL</span>
+                <span class="badge">Orientação: INVERTIDA</span>
+                <span class="badge">Tamanho: MENOR</span>
+            </div>
+        </section>
+
+        <!-- 4. APLICATIVO ASSISTIVO COM IA REAL, GIROSCÓPIO E BLÓCO DE VOZ -->
+        <section aria-labelledby="sec-app-real">
+            <h2 id="sec-app-real">4. Aplicativo Assistivo em Tempo Real</h2>
+
+            <div class="grid-2">
+                <!-- MÓDULO DE RECONHECIMENTO DE OBJETOS COM CÂMERA REAL E IA -->
+                <div>
+                    <h3>📷 Identificação de Objetos e Sinaleiro via Câmera</h3>
+                    <div class="video-wrapper">
+                        <video id="cameraFeed" autoplay playsinline muted></video>
+                        <canvas id="detectionCanvas"></canvas>
+                    </div>
+
+                    <div style="margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap;">
+                        <button class="btn btn-success" onclick="startCamera()">▶️ Ligar Câmera</button>
+                        <button id="btnAnalyze" class="btn" onclick="analyzeRealTime()" disabled>🔍 Analisar Ambiente (IA)</button>
+                    </div>
+
+                    <div id="aiStatus" class="status-box" role="alert" aria-live="assertive">
+                        Status IA: Carregando modelo de Inteligência Artificial...
+                    </div>
+                </div>
+
+                <!-- MÓDULO GIROSCÓPIO E ORIENTAÇÃO -->
+                <div>
+                    <h3>📱 Giroscópio e Guia de Inclinação (2 Sinais)</h3>
+                    <p>Monitore a inclinação do dispositivo para evitar perigos no caminho. Emite 2 apitos e 2 vibrações.</p>
+
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <button class="btn" onclick="enableGyroscope()">🌐 Ativar Giroscópio</button>
+                        <button class="btn" onclick="triggerTwoSignals()">🔔 Testar 2 Sinais</button>
+                    </div>
+
+                    <div id="gyroStatus" class="status-box" role="alert" aria-live="polite">
+                        Giroscópio: Aguardando ativação.
+                    </div>
+                </div>
+            </div>
+
+            <!-- MÓDULO DE TRANSCRIÇÃO DE VOZ COM ABRIR, SALVAR E LER BOX -->
+            <div style="margin-top: 30px;">
+                <h3>🎙️ Bloco de Notas por Voz & Leitura do Box</h3>
+                <p>O texto gravado **não é apagado** até que você clique em salvar. Você também pode abrir arquivos e mandar ler o box em voz alta.</p>
+
+                <div style="margin-bottom: 10px; display: flex; gap: 8px; flex-wrap: wrap;">
+                    <button id="btnRecord" class="btn btn-success" onclick="toggleSpeechRecognition()">🎙️ Iniciar Escuta</button>
+                    <button class="btn" onclick="downloadAndClearText()">💾 Salvar Arquivo (.txt) e Limpar</button>
+                    
+                    <!-- Botões Solicitados -->
+                    <button class="btn btn-info" onclick="triggerOpenFile()">📂 Abrir Arquivo (.txt)</button>
+                    <button class="btn btn-info" onclick="speakBoxContent()">🔊 Ler Texto do Box</button>
+                    
+                    <!-- Input oculto para selecionar arquivo -->
+                    <input type="file" id="fileInput" accept=".txt" style="display: none;" onchange="openFile(event)">
+                </div>
+
+                <label for="transcriptBox" style="display:none;">Texto Transcrito</label>
+                <textarea id="transcriptBox" placeholder="O texto da sua fala ou do arquivo aberto aparecerá aqui..."></textarea>
+                
+                <div id="speechStatus" class="status-box" role="status">
+                    Status da Escuta: Inativo.
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        /* ==========================================================================
+           1. ACESSIBILIDADE GERAL (FONTE, CONTRASTE, SÍNTESE DE VOZ)
+           ========================================================================== */
+        let currentFontSize = 18;
+        function changeFontSize(delta) {
+            currentFontSize = Math.max(14, Math.min(28, currentFontSize + delta));
+            document.body.style.fontSize = currentFontSize + 'px';
+        }
+
+        function toggleContrast() {
+            document.body.classList.toggle('high-contrast');
+        }
+
+        function speakAlert(text) {
+            stopVoice();
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'pt-BR';
+                utterance.rate = 1.0;
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        function readAloudPage() {
+            const text = document.getElementById('main-content').innerText;
+            speakAlert(text);
+        }
+
+        function stopVoice() {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+            }
+        }
+
+        /* ==========================================================================
+           2. SINAIS AUDITIVOS (2 APITOS) E TÁTEIS (2 VIBRAÇÕES)
+           ========================================================================== */
+        function triggerTwoSignals() {
+            if ('vibrate' in navigator) {
+                navigator.vibrate([150, 100, 150]);
+            }
+
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                const audioCtx = new AudioCtx();
+
+                const osc1 = audioCtx.createOscillator();
+                const gain1 = audioCtx.createGain();
+                osc1.type = 'sine';
+                osc1.frequency.setValueAtTime(880, audioCtx.currentTime);
+                osc1.connect(gain1);
+                gain1.connect(audioCtx.destination);
+                osc1.start();
+                osc1.stop(audioCtx.currentTime + 0.15);
+
+                setTimeout(() => {
+                    const osc2 = audioCtx.createOscillator();
+                    const gain2 = audioCtx.createGain();
+                    osc2.type = 'sine';
+                    osc2.frequency.setValueAtTime(1100, audioCtx.currentTime);
+                    osc2.connect(gain2);
+                    gain2.connect(audioCtx.destination);
+                    osc2.start();
+                    osc2.stop(audioCtx.currentTime + 0.15);
+                }, 200);
+            } catch (e) {
+                console.log("Áudio não ativado.");
+            }
+        }
+
+        /* ==========================================================================
+           3. INTELIGÊNCIA ARTIFICIAL REAL (TENSORFLOW.JS + COCO-SSD)
+           ========================================================================== */
+        let model = undefined;
+        const objectLabelsPt = {
+            'person': 'pessoa', 'bicycle': 'bicicleta', 'car': 'carro', 'motorcycle': 'motocicleta',
+            'bus': 'ônibus', 'truck': 'caminhão', 'traffic light': 'semáforo', 'stop sign': 'placa de pare',
+            'bench': 'banco', 'cat': 'gato', 'dog': 'cachorro', 'backpack': 'mochila', 'umbrella': 'guarda-chuva',
+            'handbag': 'bolsa', 'bottle': 'garrafa', 'cup': 'copo', 'chair': 'cadeira', 'couch': 'sofá',
+            'potted plant': 'vaso de planta', 'cell phone': 'celular', 'laptop': 'notebook'
+        };
+
+        async function loadModel() {
+            const statusBox = document.getElementById('aiStatus');
+            try {
+                model = await cocoSsd.load();
+                statusBox.innerText = "Status IA: Modelo carregado! Ligue a câmera e analise o ambiente.";
+                document.getElementById('btnAnalyze').disabled = false;
+                speakAlert("Inteligência artificial pronta para identificar objetos.");
+            } catch (e) {
+                statusBox.innerText = "Erro ao carregar o modelo de Inteligência Artificial.";
+            }
+        }
+        loadModel();
+
+        async function startCamera() {
+            const video = document.getElementById('cameraFeed');
+            const status = document.getElementById('aiStatus');
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: { ideal: 'environment' } },
+                    audio: false
+                });
+                video.srcObject = stream;
+                status.innerText = "Status Câmera: Conectada e ligada em tempo real!";
+                speakAlert("Câmera ligada com sucesso.");
+            } catch (err) {
+                status.innerText = "Erro ao abrir a câmera física.";
+                speakAlert("Não foi possível acessar a câmera.");
+            }
+        }
+
+        async function analyzeRealTime() {
+            const video = document.getElementById('cameraFeed');
+            const canvas = document.getElementById('detectionCanvas');
+            const status = document.getElementById('aiStatus');
+            const ctx = canvas.getContext('2d');
+
+            if (!model || video.readyState !== 4) return;
+
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const predictions = await model.detect(video);
+
+            if (predictions.length === 0) {
+                status.innerText = "Nenhum objeto conhecido foi identificado no momento.";
+                speakAlert("Nenhum objeto conhecido identificado.");
+                return;
+            }
+
+            let objectsDetected = [];
+            predictions.forEach(prediction => {
+                const [x, y, width, height] = prediction.bbox;
+                const label = prediction.class;
+                const labelPt = objectLabelsPt[label] || label;
+
+                objectsDetected.push(labelPt);
+
+                ctx.strokeStyle = '#00FF00';
+                ctx.lineWidth = 4;
+                ctx.strokeRect(x, y, width, height);
+
+                ctx.fillStyle = '#00FF00';
+                ctx.font = '22px Arial';
+                ctx.fillRect(x, y - 30, ctx.measureText(labelPt).width + 10, 30);
+
+                ctx.fillStyle = '#000000';
+                ctx.fillText(labelPt, x + 5, y - 5);
+            });
+
+            const message = "Identifiquei: " + [...new Set(objectsDetected)].join(', ') + ".";
+            status.innerText = message;
+            speakAlert(message);
+            triggerTwoSignals();
+        }
+
+        /* ==========================================================================
+           4. GIROSCÓPIO REAL
+           ========================================================================== */
+        let lastSignalTime = 0;
+        function enableGyroscope() {
+            const status = document.getElementById('gyroStatus');
+            if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+                DeviceOrientationEvent.requestPermission().then(res => {
+                    if (res === 'granted') bindGyro();
+                });
+            } else if ('DeviceOrientationEvent' in window) {
+                bindGyro();
+            } else {
+                status.innerText = "Giroscópio não suportado no navegador.";
+            }
+        }
+
+        function bindGyro() {
+            const status = document.getElementById('gyroStatus');
+            status.innerText = "Giroscópio ATIVO: Monitorando inclinação do aparelho.";
+            speakAlert("Giroscópio ativado.");
+
+            window.addEventListener('deviceorientation', (event) => {
+                const tilt = Math.abs(event.beta || 0) + Math.abs(event.gamma || 0);
+                const now = Date.now();
+                if (tilt > 65 && (now - lastSignalTime > 3000)) {
+                    lastSignalTime = now;
+                    status.innerText = `Alerta de Inclinação (${Math.round(tilt)}°)! Cuidado com o caminho!`;
+                    triggerTwoSignals();
+                }
+            });
+        }
+
+        /* ==========================================================================
+           5. RECONHECIMENTO DE VOZ, ABRIR ARQUIVO E LER CONTEÚDO DO BOX
+           ========================================================================== */
+        let recognition = null;
+        let isListening = false;
+        let accumulatedText = "";
+
+        if ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window) {
+            const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SpeechRec();
+            recognition.continuous = true;
+            recognition.interimResults = true;
+            recognition.lang = 'pt-BR';
+
+            recognition.onresult = (event) => {
+                let interimTranscript = '';
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    if (event.results[i].isFinal) {
+                        accumulatedText += event.results[i][0].transcript + ' ';
+                    } else {
+                        interimTranscript += event.results[i][0].transcript;
+                    }
+                }
+                document.getElementById('transcriptBox').value = accumulatedText + interimTranscript;
+            };
+
+            recognition.onend = () => {
+                if (isListening) recognition.start();
+            };
+        }
+
+        function toggleSpeechRecognition() {
+            const btn = document.getElementById('btnRecord');
+            const status = document.getElementById('speechStatus');
+            if (!recognition) { alert("Navegador não suporta transcrição de voz."); return; }
+
+            if (!isListening) {
+                isListening = true;
+                recognition.start();
+                btn.className = "btn btn-danger";
+                btn.innerText = "⏹️ Parar Escuta";
+                status.innerText = "Status: Escutando e acumulando voz continuamente...";
+                speakAlert("Escuta de voz iniciada.");
+            } else {
+                isListening = false;
+                recognition.stop();
+                btn.className = "btn btn-success";
+                btn.innerText = "🎙️ Iniciar Escuta";
+                status.innerText = "Status: Escuta pausada. Texto mantido na tela.";
+                speakAlert("Escuta de voz pausada.");
+            }
+        }
+
+        // SALVA O ARQUIVO E SÓ LIMPA O BOX APÓS SALVAR
+        function downloadAndClearText() {
+            const box = document.getElementById('transcriptBox');
+            const text = box.value.trim();
+
+            if (!text) {
+                speakAlert("Não há texto na caixa para salvar.");
+                return;
+            }
+
+            const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'notas_voz_ifa.txt';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            // Limpa o texto acumulado apenas depois de baixar
+            accumulatedText = "";
+            box.value = "";
+            document.getElementById('speechStatus').innerText = "Status: Arquivo salvo com sucesso! Caixa de texto limpa.";
+            speakAlert("Arquivo salvo com sucesso. O caixa de texto foi limpo.");
+        }
+
+        // NOVO: GATILHO PARA ABRIR ARQUIVO SALVO
+        function triggerOpenFile() {
+            document.getElementById('fileInput').click();
+        }
+
+        // NOVO: LÊ O ARQUIVO SELECIONADO E CARREGA NO BOX
+        function openFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const content = e.target.result;
+                accumulatedText = content + " ";
+                document.getElementById('transcriptBox').value = content;
+                document.getElementById('speechStatus').innerText = "Status: Arquivo '" + file.name + "' carregado no box.";
+                speakAlert("Arquivo " + file.name + " carregado com sucesso.");
+            };
+            reader.readAsText(file);
+        }
+
+        // NOVO: LÊ EM VOZ ALTA APENAS O CONTEÚDO DENTRO DA CAIXA DE TEXTO
+        function speakBoxContent() {
+            const text = document.getElementById('transcriptBox').value.trim();
+            if (!text) {
+                speakAlert("A caixa de texto está vazia no momento.");
+                return;
+            }
+            speakAlert("Conteúdo da caixa de texto: " + text);
+        }
+    </script>
+</body>
+</html>
