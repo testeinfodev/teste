@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel Casa Sustentável & Bússola de Coleta - Se Liga PR</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  :root { --bg: #000; --card: #161616; --yellow: #FFFF00; --white: #FFF; --green: #00FF88; --lime: #CCFF00; --font: 19px; }
+  body { background: var(--bg); color: var(--white); font-family: Arial, sans-serif; font-size: var(--font); margin: 0; padding: 12px; }
+  h1, h2 { color: var(--yellow); margin-top: 0; }
+  .card { background: var(--card); border: 2px solid var(--yellow); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .btn { background: var(--yellow); color: #000; border: 2px solid #FFF; padding: 14px 18px; font-size: 1em; font-weight: bold; border-radius: 8px; cursor: pointer; margin: 4px; }
+  .btn-voz { background: #00D4FF; }
+  .btn-green { background: var(--green); }
+  .btn-arduino { background: #FF9900; color: #000; }
+  input { font-size: 1.1em; padding: 10px; border-radius: 6px; border: 2px solid var(--yellow); background: #000; color: var(--green); width: 92%; margin-bottom: 10px; }
+  .keypad { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; max-width: 400px; margin: 10px 0; }
+  .key { padding: 15px; font-size: 1.2em; font-weight: bold; background: #222; color: var(--yellow); border: 2px solid var(--yellow); border-radius: 6px; cursor: pointer; }
+  .hidden { display: none; }
+
+  .pino-proximo {
+    background-color: #CCFF00;
+    border: 4px solid #000;
+    border-radius: 50%;
+    box-shadow: 0 0 20px #CCFF00, 0 0 35px #CCFF00;
+    animation: pulso-limao 0.9s infinite alternate;
+  }
+  @keyframes pulso-limao {
+    0% { transform: scale(0.9); opacity: 0.85; }
+    100% { transform: scale(1.45); opacity: 1; }
+  }
+
+  .mapa-wrapper {
+    position: relative;
+    padding: 28px;
+    border: 3px solid var(--lime);
+    border-radius: 14px;
+    background: #0a0a0a;
+  }
+  .cardeal {
+    position: absolute;
+    font-weight: bold;
+    color: var(--lime);
+    font-size: 1.1em;
+    background: #000;
+    padding: 2px 8px;
+    border-radius: 4px;
+    z-index: 1000;
+  }
+  .c-norte { top: 2px; left: 50%; transform: translateX(-50%); }
+  .c-sul { bottom: 2px; left: 50%; transform: translateX(-50%); }
+  .c-leste { right: 4px; top: 50%; transform: translateY(-50%); }
+  .c-oeste { left: 4px; top: 50%; transform: translateY(-50%); }
+  #map { height: 320px; width: 100%; border-radius: 8px; }
+
+  .painel-navegacao {
+    background: #112200;
+    border: 2px solid var(--lime);
+    padding: 12px;
+    border-radius: 10px;
+    margin-bottom: 12px;
+    color: var(--lime);
+  }
+</style>
+</head>
+<body>
+
+  <div class="card" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center;">
+    <strong>♿ Inclusão:</strong>
+    <div>
+      <button class="btn" onclick="mudarFonte(2)">A+</button>
+      <button class="btn" onclick="mudarFonte(-2)">A-</button>
+      <button class="btn btn-voz" onclick="falar('Painel Casa Sustentável. Use os botões grandes para navegar e ouvir os dados.')">🔊 Ouvir Ajuda</button>
+    </div>
+  </div>
+
+  <div id="tela-login" class="card">
+    <h1>🔐 Acesso Inclusivo (Entropia)</h1>
+    <p>Clique nos botões para formar sua senha (mínimo 4 caracteres):</p>
+    <input type="text" id="campo-senha" readonly>
+    <div id="info-entropia" style="color:#00D4FF; margin-bottom:10px;">Entropia (H): 0 bits</div>
+    <div class="keypad" id="teclado"></div>
+    <button class="btn" style="background:#FF4444; color:#FFF;" onclick="limparSenha()">Apagar</button>
+    <button class="btn btn-green" onclick="entrar()">Entrar ➔</button>
+  </div>
+
+  <div id="tela-dashboard" class="hidden">
+    
+    <div class="card">
+      <h2>📡 Dados do Arduino & Registro na Planilha</h2>
+      <button class="btn btn-arduino" onclick="conectarArduino()">🔌 Conectar Arduino USB (Ler Ao Vivo)</button>
+      <p id="status-arduino" style="color:#FF9900; font-weight:bold;">Arduino desconectado (ou digite manualmente abaixo)</p>
+
+      <label>Nome da Equipe:</label>
+      <input type="text" id="equipe" placeholder="Ex: Equipe Física 2A">
+      
+      <label>Temperatura Interna Maquete (°C):</label>
+      <input type="number" step="0.1" id="tempCasa" value="25.0">
+      
+      <label>Temperatura Água PET (°C):</label>
+      <input type="number" step="0.1" id="tempAgua" value="42.0">
+      
+      <label>Volume de Água Aquecida (Litros):</label>
+      <input type="number" id="litros" value="20">
+
+      <label>Ponto de Coleta (Logística):</label>
+      <input type="text" id="ponto" placeholder="Ex: Escola / Associação Bairro">
+
+      <label>Material Reciclável Disponível (kg):</label>
+      <input type="number" id="kg" value="15">
+
+      <button class="btn" onclick="pegarGPS()">📍 Capturar Coordenadas GPS</button>
+      <input type="text" id="coords" readonly placeholder="Latitude, Longitude aparecerão aqui">
+      <br>
+      <button class="btn btn-green" onclick="enviarParaPlanilha()">💾 Gravar na Planilha & Atualizar Mapa</button>
+      <button class="btn btn-voz" onclick="lerResumoDados()">🔊 Ouvir Leituras</button>
+      <p id="status-envio" style="color:var(--green); font-weight:bold;"></p>
+    </div>
+
+    <div class="card">
+      <h2>🧭 Bússola & Rota Inteligente (Catadores)</h2>
+      <button class="btn btn-green" onclick="ativarNavegacaoAoVivo()">🚶 Ativar GPS em Movimento & Bússola</button>
+      <button class="btn" onclick="carregarPontosDaPlanilha()">🔄 Sincronizar Pontos da Planilha</button>
+
+      <div class="painel-navegacao" id="painel-nav">
+        <div>🧭 <strong>Bússola (Acelerômetro):</strong> <span id="bussola-graus">Aguardando giro do celular...</span></div>
+        <div>🎯 <strong>Ponto Mais Próximo (Verde-Limão):</strong> <span id="alvo-proximo">Calculando...</span></div>
+        <div>📏 <strong>Falta para chegar:</strong> <span id="distancia-restante">--</span> | 🏃 <strong>Velocidade:</strong> <span id="velocidade-atual">0.0 km/h</span></div>
+      </div>
+
+      <div class="mapa-wrapper" id="moldura-bussola">
+        <span class="cardeal c-norte">N (Norte)</span>
+        <span class="cardeal c-sul">S (Sul)</span>
+        <span class="cardeal c-leste">L (Leste)</span>
+        <span class="cardeal c-oeste">O (Oeste)</span>
+        <div id="map"></div>
+      </div>
+      <br>
+      <button class="btn btn-voz" onclick="lerNavegacaoVoz()">🔊 Ouvir Distância e Direção</button>
+    </div>
+  </div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const URL_DA_PLANILHA = "https://script.google.com/macros/s/AKfycbzYMlOmeTgGinTgrOMZesH3tfSCagB3iB91u4xAUUEACOnquTebNVh5fLuF-K3DOGAf/exec";
+
+  let fonte = 19, map;
+  let userLat = -25.585, userLng = -49.405;
+  let pontosColeta = [
+    { ponto: "Base Escola (Padrão)", lat: -25.585, lng: -49.405, kg: 30 },
+    { ponto: "Associação Bairro Sul", lat: -25.588, lng: -49.408, kg: 20 }
+  ];
+  let camadaMarcadores;
+
+  function mudarFonte(d) {
+    fonte += d;
+    document.documentElement.style.setProperty('--font', fonte + 'px');
+  }
+
+  function falar(txt) {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(txt);
+    u.lang = 'pt-BR';
+    window.speechSynthesis.speak(u);
+  }
+
+  const teclas = ['1','2','3','4','5','6','7','8','9','0','A','B','C','@','#'];
+  const tecDiv = document.getElementById('teclado');
+  teclas.forEach(t => {
+    const b = document.createElement('button');
+    b.className = 'key'; b.innerText = t;
+    b.onclick = () => {
+      const c = document.getElementById('campo-senha');
+      c.value += t;
+      const L = c.value.length;
+      const C = /[A-Z]/.test(c.value) || /[@#]/.test(c.value) ? 36 : 10;
+      const H = (L * Math.log2(C)).toFixed(1);
+      document.getElementById('info-entropia').innerText = `Comprimento: ${L} | Entropia (H): ${H} bits`;
+      falar(t);
+    };
+    tecDiv.appendChild(b);
+  });
+
+  function limparSenha() {
+    document.getElementById('campo-senha').value = '';
+    document.getElementById('info-entropia').innerText = 'Entropia (H): 0 bits';
+  }
+
+  function entrar() {
+    if (document.getElementById('campo-senha').value.length < 4) {
+      falar('Digite pelo menos 4 caracteres.');
+      return;
+    }
+    document.getElementById('tela-login').classList.add('hidden');
+    document.getElementById('tela-dashboard').classList.remove('hidden');
+    falar('Acesso liberado. Carregando mapa e pontos de coleta.');
+    iniciarMapa();
+    carregarPontosDaPlanilha();
+  }
+
+  async function conectarArduino() {
+    if (!("serial" in navigator)) {
+      alert("Use Google Chrome ou Microsoft Edge no computador para conectar o Arduino USB.");
+      return;
+    }
+    try {
+      const porta = await navigator.serial.requestPort();
+      await porta.open({ baudRate: 9600 });
+      document.getElementById('status-arduino').innerText = "✅ Arduino Conectado! Lendo ao vivo...";
+      falar("Arduino conectado.");
+      const decoder = new TextDecoderStream();
+      porta.readable.pipeTo(decoder.writable);
+      const reader = decoder.readable.getReader();
+      let buffer = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += value;
+        const linhas = buffer.split("\n");
+        buffer = linhas.pop();
+        for (let linha of linhas) {
+          const temp = parseFloat(linha.trim());
+          if (!isNaN(temp)) document.getElementById('tempCasa').value = temp.toFixed(1);
+        }
+      }
+    } catch (e) {
+      document.getElementById('status-arduino').innerText = "⚠️ Conexão cancelada ou porta USB ocupada.";
+    }
+  }
+
+  function pegarGPS() {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(pos => {
+        userLat = pos.coords.latitude;
+        userLng = pos.coords.longitude;
+        document.getElementById('coords').value = `${userLat.toFixed(5)}, ${userLng.toFixed(5)}`;
+        atualizarMapaEPontoProximo();
+        falar('Coordenadas capturadas.');
+      });
+    }
+  }
+
+  function calcularDistanciaMetros(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  }
+
+  function direcaoCardeal(lat1, lon1, lat2, lon2) {
+    const ns = lat2 >= lat1 ? "Norte" : "Sul";
+    const lo = lon2 >= lon1 ? "Leste" : "Oeste";
+    return `${ns}-${lo}`;
+  }
+
+  function iniciarMapa() {
+    map = L.map('map').setView([userLat, userLng], 15);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+    camadaMarcadores = L.layerGroup().addTo(map);
+    atualizarMapaEPontoProximo();
+  }
+
+  function atualizarMapaEPontoProximo() {
+    if (!camadaMarcadores) return;
+    camadaMarcadores.clearLayers();
+
+    L.circleMarker([userLat, userLng], { color: '#00D4FF', radius: 10, fillOpacity: 1 })
+      .addTo(camadaMarcadores).bindPopup("📍 Você está aqui");
+
+    if (pontosColeta.length === 0) return;
+
+    let idxMaisProximo = 0;
+    let menorDist = Infinity;
+    pontosColeta.forEach((p, idx) => {
+      const d = calcularDistanciaMetros(userLat, userLng, p.lat, p.lng);
+      if (d < menorDist) { menorDist = d; idxMaisProximo = idx; }
+    });
+
+    const iconeLimao = L.divIcon({
+      className: 'pino-proximo',
+      iconSize: [28, 28]
+    });
+
+    pontosColeta.forEach((p, idx) => {
+      const dMetros = Math.round(calcularDistanciaMetros(userLat, userLng, p.lat, p.lng));
+      const dir = direcaoCardeal(userLat, userLng, p.lat, p.lng);
+      const desc = `${p.ponto} (${p.kg} kg) — Falta ${dMetros} metros na direção ${dir}`;
+
+      let marker;
+      if (idx === idxMaisProximo) {
+        marker = L.marker([p.lat, p.lng], { icon: iconeLimao }).addTo(camadaMarcadores);
+        document.getElementById('alvo-proximo').innerText = `${p.ponto} (${p.kg} kg)`;
+        document.getElementById('distancia-restante').innerText = `${dMetros} metros (${dir})`;
+      } else {
+        marker = L.marker([p.lat, p.lng]).addTo(camadaMarcadores);
+      }
+      marker.bindPopup(desc);
+      marker.on('click', () => falar(desc));
+    });
+  }
+
+  function ativarNavegacaoAoVivo() {
+    falar("Navegação ao vivo e bússola ativadas. Caminhe com o celular para ver a distância diminuir.");
+
+    if (navigator.geolocation) {
+      navigator.geolocation.watchPosition(pos => {
+        userLat = pos.coords.latitude;
+        userLng = pos.coords.longitude;
+        const velKmh = pos.coords.speed ? (pos.coords.speed * 3.6).toFixed(1) : "0.0";
+        document.getElementById('velocidade-atual').innerText = `${velKmh} km/h`;
+        map.setView([userLat, userLng]);
+        atualizarMapaEPontoProximo();
+      }, null, { enableHighAccuracy: true });
+    }
+
+    if (window.DeviceOrientationEvent) {
+      if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+        DeviceOrientationEvent.requestPermission().then(res => {
+          if (res === 'granted') window.addEventListener('deviceorientation', atualizarBussola);
+        });
+      } else {
+        window.addEventListener('deviceorientationabsolute', atualizarBussola);
+        window.addEventListener('deviceorientation', atualizarBussola);
+      }
+    }
+  }
+
+  function atualizarBussola(event) {
+    let graus = event.webkitCompassHeading || (360 - event.alpha);
+    if (graus !== null && !isNaN(graus)) {
+      graus = Math.round(graus % 360);
+      let ponto = "Norte";
+      if (graus >= 45 && graus < 135) ponto = "Leste";
+      else if (graus >= 135 && graus < 225) ponto = "Sul";
+      else if (graus >= 225 && graus < 315) ponto = "Oeste";
+      document.getElementById('bussola-graus').innerText = `${graus}° (${ponto})`;
+    }
+  }
+
+  function lerNavegacaoVoz() {
+    const alvo = document.getElementById('alvo-proximo').innerText;
+    const dist = document.getElementById('distancia-restante').innerText;
+    const vel = document.getElementById('velocidade-atual').innerText;
+    falar(`Ponto verde-limão mais próximo: ${alvo}. Falta ${dist}. Sua velocidade atual é ${vel}.`);
+  }
+
+  function lerResumoDados() {
+    const tc = document.getElementById('tempCasa').value;
+    const ta = document.getElementById('tempAgua').value;
+    const l = document.getElementById('litros').value;
+    falar(`Temperatura interna da casa: ${tc} graus. Água aquecida: ${l} litros a ${ta} graus Celsius.`);
+  }
+
+  function carregarPontosDaPlanilha() {
+    if (!URL_DA_PLANILHA.startsWith("http")) return;
+    fetch(URL_DA_PLANILHA)
+      .then(res => res.json())
+      .then(dados => {
+        if (dados && dados.length > 0) {
+          pontosColeta = dados;
+          atualizarMapaEPontoProximo();
+        }
+      })
+      .catch(() => console.log("Usando pontos locais."));
+  }
+
+  function enviarParaPlanilha() {
+    const novoPonto = {
+      equipe: document.getElementById('equipe').value || "Equipe",
+      tempCasa: document.getElementById('tempCasa').value,
+      tempAgua: document.getElementById('tempAgua').value,
+      litros: document.getElementById('litros').value,
+      ponto: document.getElementById('ponto').value || "Ponto Coleta",
+      lat: userLat,
+      lng: userLng,
+      kg: document.getElementById('kg').value
+    };
+
+    pontosColeta.push(novoPonto);
+    atualizarMapaEPontoProximo();
+    document.getElementById('status-envio').innerText = "Ponto verde-limão atualizado no mapa! Gravando na planilha...";
+
+    if (URL_DA_PLANILHA.startsWith("http")) {
+      fetch(URL_DA_PLANILHA, { method: "POST", body: JSON.stringify(novoPonto) })
+        .then(() => {
+          document.getElementById('status-envio').innerText = "✅ Gravado na Planilha e sincronizado!";
+          falar("Dados gravados na planilha.");
+        })
+        .catch(() => {
+          document.getElementById('status-envio').innerText = "⚠️ Salvo no mapa (verifique o link da planilha).";
+        });
+    }
+  }
+</script>
+</body>
+</html>
