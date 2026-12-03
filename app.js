@@ -1,5 +1,5 @@
 // UTF-8 Encoding Guaranteed
-const URL_PLANILHA_API = "https://script.google.com/macros/s/AKfycbxHDqZAp9ZJOjz1JjBc8nw2KtUhWSWY46vNsucYnrzKRxPwu60f5TtfIxPt5lyqnptf/exec";
+const URL_PLANILHA_API = "https://script.google.com/macros/s/AKfycbzYMlOmeTgGinTgrOMZesH3tfSCagB3iB91u4xAUUEACOnquTebNVh5fLuF-K3DOGAf/exec";
 
 const STORAGE_KEYS = {
   PERFIL: "seliga_perfil_local_v2",
@@ -924,15 +924,19 @@ function registrarTrechoSoloManual() {
 }
 
 function registrarEventoSolo(evento, detalhe, gravarLinhaMapa = false) {
+  const campoRua = document.getElementById("rua-trepidacao");
+  const ruaInformada = campoRua ? campoRua.value.trim() : "";
+  const detalheFinal = ruaInformada ? `${detalhe} — Rua: ${ruaInformada}` : detalhe;
   const coordsTexto = `${userLat.toFixed(5)}, ${userLng.toFixed(5)}`;
   const novoEv = {
     hora: new Date().toLocaleTimeString(),
     evento,
-    detalhe,
+    detalhe: detalheFinal,
+    rua: ruaInformada,
     lat: userLat,
     lng: userLng,
     coordsTexto,
-    label: `${evento}: ${detalhe}`,
+    label: `${evento}: ${detalheFinal}`,
     coords: gravarLinhaMapa ? [[userLat, userLng], [userLat - 0.00015, userLng + 0.00015]] : []
   };
   trechosGravados.unshift(novoEv);
@@ -1258,6 +1262,26 @@ async function sincronizarTudoDaPlanilha(atualizarTarifa = false) {
       objetosRA = data.objetos;
       salvarLocal(STORAGE_KEYS.OBJETOS, objetosRA);
       renderTabelaObjetos();
+    }
+    if (Array.isArray(data.trepidacoes) && data.trepidacoes.length > 0) {
+      const normalizadas = data.trepidacoes.map(t => {
+        const lat = normalizarNumero(t.lat);
+        const lng = normalizarNumero(t.lng);
+        return {
+          hora: t.hora || "--",
+          evento: t.evento || "Trepidação",
+          detalhe: t.detalhe || "--",
+          lat: coordsValidas(lat, lng) ? lat : userLat,
+          lng: coordsValidas(lat, lng) ? lng : userLng,
+          coordsTexto: coordsValidas(lat, lng) ? `${lat.toFixed(5)}, ${lng.toFixed(5)}` : `${userLat.toFixed(5)}, ${userLng.toFixed(5)}`,
+          label: `${t.evento || "Trepidação"}: ${t.detalhe || "--"}`,
+          coords: []
+        };
+      });
+      trechosGravados = normalizadas.slice(0, 50);
+      salvarLocal(STORAGE_KEYS.TRECHOS, trechosGravados);
+      renderTabelaEventosSolo();
+      atualizarMapaEPontoProximo(false);
     }
     if (atualizarTarifa && data.tarifaKwh) {
       document.getElementById("tarifa-kwh").value = data.tarifaKwh;
