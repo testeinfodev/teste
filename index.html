@@ -1,557 +1,434 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Painel Casa Sustentável & Bússola de Coleta - Se Liga PR</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<style>
-  :root {
-    --bg: #000;
-    --card: #161616;
-    --yellow: #FFFF00;
-    --white: #FFF;
-    --green: #00FF88;
-    --lime: #CCFF00;
-    --font: 19px;
-  }
-  body {
-    background: var(--bg);
-    color: var(--white);
-    font-family: Arial, sans-serif;
-    font-size: var(--font);
-    margin: 0;
-    padding: 12px;
-  }
-  h1, h2 {
-    color: var(--yellow);
-    margin-top: 0;
-  }
-  .card {
-    background: var(--card);
-    border: 2px solid var(--yellow);
-    border-radius: 12px;
-    padding: 16px;
-    margin-bottom: 16px;
-  }
-  .btn {
-    background: var(--yellow);
-    color: #000;
-    border: 2px solid #FFF;
-    padding: 14px 18px;
-    font-size: 1em;
-    font-weight: bold;
-    border-radius: 8px;
-    cursor: pointer;
-    margin: 4px;
-  }
-  .btn-voz { background: #00D4FF; }
-  .btn-green { background: var(--green); }
-  .btn-arduino { background: #FF9900; color: #000; }
-  input {
-    font-size: 1.1em;
-    padding: 10px;
-    border-radius: 6px;
-    border: 2px solid var(--yellow);
-    background: #000;
-    color: var(--green);
-    width: 92%;
-    margin-bottom: 10px;
-  }
-  .keypad {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 6px;
-    max-width: 400px;
-    margin: 10px 0;
-  }
-  .key {
-    padding: 15px;
-    font-size: 1.2em;
-    font-weight: bold;
-    background: #222;
-    color: var(--yellow);
-    border: 2px solid var(--yellow);
-    border-radius: 6px;
-    cursor: pointer;
-  }
-  .hidden { display: none; }
-
-  /* Pino verde-limão: indica o ponto de coleta de MENOR distância */
-  .pino-proximo-wrapper {
-    background: transparent !important;
-    border: none !important;
-  }
-  .pino-proximo-circulo {
-    width: 24px;
-    height: 24px;
-    background-color: #CCFF00;
-    border: 4px solid #000;
-    border-radius: 50%;
-    box-shadow: 0 0 14px #CCFF00;
-    animation: pulso-limao 1s infinite alternate;
-    transform-origin: center center;
-  }
-  @keyframes pulso-limao {
-    0% { transform: scale(0.9); opacity: 0.85; }
-    100% { transform: scale(1.22); opacity: 1; }
-  }
-
-  .mapa-wrapper {
-    position: relative;
-    padding: 28px;
-    border: 3px solid var(--lime);
-    border-radius: 14px;
-    background: #0a0a0a;
-    overflow: hidden;
-  }
-  .cardeal {
-    position: absolute;
-    font-weight: bold;
-    color: var(--lime);
-    font-size: 1.05em;
-    background: #000;
-    padding: 2px 8px;
-    border-radius: 4px;
-    z-index: 500;
-    pointer-events: none;
-  }
-  .c-norte { top: 2px; left: 50%; transform: translateX(-50%); }
-  .c-sul { bottom: 2px; left: 50%; transform: translateX(-50%); }
-  .c-leste { right: 4px; top: 50%; transform: translateY(-50%); }
-  .c-oeste { left: 4px; top: 50%; transform: translateY(-50%); }
-  #map {
-    height: 340px;
-    width: 100%;
-    border-radius: 8px;
-    overflow: hidden;
-    z-index: 1;
-  }
-
-  .painel-navegacao {
-    background: #112200;
-    border: 2px solid var(--lime);
-    padding: 12px;
-    border-radius: 10px;
-    margin-bottom: 12px;
-    color: var(--lime);
-  }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Se Liga PR — Casa Sustentável, Coleta, IA/RA e Energia</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="style.css" />
 </head>
-<body>
+<body class="tema-alto-contraste">
 
-  <div class="card" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center;">
-    <strong>♿ Inclusão:</strong>
+  <!-- Barra Superior de Acessibilidade & Perfil Local -->
+  <header class="topbar card">
     <div>
-      <button class="btn" onclick="mudarFonte(2)">A+</button>
-      <button class="btn" onclick="mudarFonte(-2)">A-</button>
-      <button class="btn btn-voz" onclick="falar('Painel Casa Sustentável. Use os botões grandes para navegar e ouvir os dados.')">🔊 Ouvir Ajuda</button>
+      <strong>♿ Acessibilidade & Perfil Local:</strong>
+      <span id="status-perfil-local" class="badge">Perfil salvo no aparelho</span>
     </div>
-  </div>
-
-  <div id="tela-login" class="card">
-    <h1>🔐 Acesso Inclusivo (Entropia)</h1>
-    <p>Clique nos botões para formar sua senha (mínimo 4 caracteres):</p>
-    <input type="text" id="campo-senha" readonly>
-    <div id="info-entropia" style="color:#00D4FF; margin-bottom:10px;">Entropia (H): 0 bits</div>
-    <div class="keypad" id="teclado"></div>
-    <button class="btn" style="background:#FF4444; color:#FFF;" onclick="limparSenha()">Apagar</button>
-    <button class="btn btn-green" onclick="entrar()">Entrar ➔</button>
-  </div>
-
-  <div id="tela-dashboard" class="hidden">
-    <div class="card">
-      <h2>📡 Dados do Arduino & Registro na Planilha</h2>
-      <button class="btn btn-arduino" onclick="conectarArduino()">🔌 Conectar Arduino USB (Ler Ao Vivo)</button>
-      <p id="status-arduino" style="color:#FF9900; font-weight:bold;">Arduino desconectado (ou digite manualmente abaixo)</p>
-
-      <label>Nome da Equipe:</label>
-      <input type="text" id="equipe" placeholder="Ex: Equipe Física 2A">
-
-      <label>Temperatura Interna Maquete (°C):</label>
-      <input type="number" step="0.1" id="tempCasa" value="25.0">
-
-      <label>Temperatura Água PET (°C):</label>
-      <input type="number" step="0.1" id="tempAgua" value="42.0">
-
-      <label>Volume de Água Aquecida (Litros):</label>
-      <input type="number" id="litros" value="20">
-
-      <label>Ponto de Coleta (Logística):</label>
-      <input type="text" id="ponto" placeholder="Ex: Escola / Associação Bairro">
-
-      <label>Material Reciclável Disponível (kg):</label>
-      <input type="number" id="kg" value="15">
-
-      <button class="btn" onclick="pegarGPS()">📍 Capturar Coordenadas GPS</button>
-      <input type="text" id="coords" readonly placeholder="Latitude, Longitude aparecerão aqui">
-      <br>
-      <button class="btn btn-green" onclick="enviarParaPlanilha()">💾 Gravar na Planilha & Atualizar Mapa</button>
-      <button class="btn btn-voz" onclick="lerResumoDados()">🔊 Ouvir Leituras</button>
-      <p id="status-envio" style="color:var(--green); font-weight:bold;"></p>
+    <div class="acoes-topo">
+      <button class="btn" onclick="alterarFonte(2)" aria-label="Aumentar letra">A+</button>
+      <button class="btn" onclick="alterarFonte(-2)" aria-label="Diminuir letra">A-</button>
+      <select id="seletor-tema" onchange="aplicarPerfilVisual()" aria-label="Escolher perfil de cores">
+        <option value="tema-alto-contraste">Preto + Amarelo / Verde-Limão</option>
+        <option value="tema-branco-preto">Fundo Claro + Alto Contraste</option>
+        <option value="tema-ciano-escuro">Azul Escuro + Ciano / Branco</option>
+      </select>
+      <button class="btn btn-voz" onclick="falar('Painel Se Liga. Use as 4 abas para senha, coleta e câmera, temperatura e energia, ou fórmulas e ajuda.')">🔊 Ajuda</button>
     </div>
+  </header>
 
+  <!-- Navegação das 4 Abas -->
+  <nav class="tabs" role="tablist" aria-label="Abas principais">
+    <button class="tab-btn active" data-tab="aba-senha" onclick="trocarAba('aba-senha')">1. 🔐 Senha & Entropia</button>
+    <button class="tab-btn" data-tab="aba-coleta" onclick="trocarAba('aba-coleta')">2. ♻️ Coleta, Mapa & IA/RA</button>
+    <button class="tab-btn" data-tab="aba-temp-energia" onclick="trocarAba('aba-temp-energia')">3. 🌡️ Temperatura & Energia</button>
+    <button class="tab-btn" data-tab="aba-ajuda" onclick="trocarAba('aba-ajuda')">4. 📘 Ajuda, Fórmulas & Objetos</button>
+  </nav>
+
+  <!-- ==================== ABA 1: SENHA & ENTROPIA ==================== -->
+  <section id="aba-senha" class="tab-panel active">
     <div class="card">
-      <h2>🧭 Bússola & Rota Inteligente (Catadores)</h2>
-      <p style="margin-top:0; font-size:0.9em; color:#DDD;">
-        O marcador <strong>verde-limão pulsante</strong> indica o ponto de coleta de <strong>MENOR distância</strong>.
+      <h1>🔐 Cadastro e Verificação de Senha (Entropia)</h1>
+      <p class="resumo-box">
+        <strong>O que é Entropia de Senha?</strong> Mede a imprevisibilidade da senha em <strong>bits</strong>.
+        Fórmulas: Combinações $C = N^L$ e Entropia $H = L \cdot \log_2(C)$, onde $L$ é o tamanho da senha e $C$ é o conjunto de caracteres possíveis.
+        <strong>Atenção:</strong> O acesso ao painel só é liberado se a senha estiver cadastrada na tabela/planilha.
       </p>
-      <button class="btn btn-green" onclick="ativarNavegacaoAoVivo()">🚶 Ativar GPS em Movimento & Bússola</button>
-      <button class="btn" onclick="carregarPontosDaPlanilha()">🔄 Sincronizar Pontos da Planilha</button>
-      <button class="btn" onclick="enquadrarTodosPontos()">🗺️ Centralizar Todos os Pontos</button>
 
-      <div class="painel-navegacao" id="painel-nav">
-        <div>🧭 <strong>Bússola (Acelerômetro):</strong> <span id="bussola-graus">Aguardando giro do celular...</span></div>
-        <div>🎯 <strong>Menor Distância (Verde-Limão):</strong> <span id="alvo-proximo">Calculando...</span></div>
-        <div>📏 <strong>Falta para chegar:</strong> <span id="distancia-restante">--</span> | 🏃 <strong>Velocidade:</strong> <span id="velocidade-atual">0.0 km/h</span></div>
+      <label for="usuario-senha">Identificação / Apelido do Usuário ou Equipe:</label>
+      <input type="text" id="usuario-senha" placeholder="Ex: Monitor Ana / Equipe 2A" />
+
+      <label for="campo-senha">Senha (clique no teclado ou digite):</label>
+      <input type="password" id="campo-senha" placeholder="Digite ou use os botões abaixo" oninput="atualizarEntropiaUI()" />
+
+      <div id="info-entropia" class="destaque-info">Comprimento (L): 0 | Conjunto (C): 10 | Entropia (H): 0.0 bits</div>
+      <div class="keypad" id="teclado-senha"></div>
+
+      <div class="linha-botoes">
+        <button class="btn btn-perigo" onclick="limparSenha()">🧹 Limpar</button>
+        <button class="btn btn-alerta" onclick="cadastrarSenhaNaTabela()">➕ Cadastrar Senha na Tabela</button>
+        <button class="btn btn-verde" onclick="verificarELogar()">✅ Verificar e Entrar</button>
+        <button class="btn" onclick="sincronizarSenhas()">🔄 Atualizar Lista da Planilha</button>
+      </div>
+      <p id="status-senha" class="status-msg"></p>
+    </div>
+
+    <div class="card">
+      <h2>📋 Tabela de Senhas Cadastradas (Verificação)</h2>
+      <div class="tabela-responsiva">
+        <table id="tabela-senhas">
+          <thead>
+            <tr>
+              <th>Usuário / Equipe</th>
+              <th>Senha</th>
+              <th>Entropia (bits)</th>
+              <th>Origem</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== ABA 2: COLETA, MAPA & IA/RA ==================== -->
+  <section id="aba-coleta" class="tab-panel">
+    <div class="card">
+      <h2>♻️ Registro de Coleta de Materiais (Tabela Separada de Temperatura)</h2>
+      <p class="nota-bloqueio" id="aviso-login-coleta">
+        🔒 Dica: Você pode testar visualmente, mas para gravar oficialmente na tabela/planilha, cadastre e verifique sua senha na <strong>Aba 1</strong>.
+      </p>
+
+      <div class="grid-2">
+        <div>
+          <label for="coleta-equipe">Equipe / Coletor:</label>
+          <input type="text" id="coleta-equipe" placeholder="Ex: Equipe Logística 1B" />
+        </div>
+        <div>
+          <label for="coleta-material">Tipo de Material a ser Coletado:</label>
+          <select id="coleta-material">
+            <option value="Garrafas PET">Garrafas PET</option>
+            <option value="Caixas de Leite (Tetra Pak)">Caixas de Leite (Tetra Pak)</option>
+            <option value="Alumínio / Latinhas">Alumínio / Latinhas</option>
+            <option value="Papelão">Papelão</option>
+            <option value="Vidro">Vidro</option>
+            <option value="Resíduos Eletrônicos">Resíduos Eletrônicos</option>
+          </select>
+        </div>
+        <div>
+          <label for="coleta-ponto">Ponto de Coleta / Referência:</label>
+          <input type="text" id="coleta-ponto" placeholder="Ex: Praça Central / Associação" />
+        </div>
+        <div>
+          <label for="coleta-kg">Quantidade Estimada (kg):</label>
+          <input type="number" step="0.1" id="coleta-kg" value="12" />
+        </div>
+        <div>
+          <label for="coleta-lat">Latitude:</label>
+          <input type="number" step="any" id="coleta-lat" value="-25.5850" />
+        </div>
+        <div>
+          <label for="coleta-lng">Longitude:</label>
+          <input type="number" step="any" id="coleta-lng" value="-49.4050" />
+        </div>
       </div>
 
-      <div class="mapa-wrapper" id="moldura-bussola">
-        <span class="cardeal c-norte">N (Norte)</span>
-        <span class="cardeal c-sul">S (Sul)</span>
-        <span class="cardeal c-leste">L (Leste)</span>
-        <span class="cardeal c-oeste">O (Oeste)</span>
+      <div class="linha-botoes">
+        <button class="btn" onclick="capturarGPSColeta()">📍 Pegar GPS Atual</button>
+        <button class="btn btn-verde" onclick="salvarColeta()">💾 Salvar Coleta na Tabela</button>
+        <button class="btn btn-voz" onclick="lerResumoColeta()">🔊 Ouvir Coleta</button>
+      </div>
+      <p id="status-coleta" class="status-msg"></p>
+    </div>
+
+    <!-- Mapa + Bússola + Menor Distância (Pino Verde-Limão) -->
+    <div class="card">
+      <h2>🧭 Mapa, Bússola & Menor Distância (Pino Verde-Limão)</h2>
+      <p>O marcador <strong>verde-limão pulsante</strong> mostra o ponto de coleta de <strong>MENOR distância</strong>. Linhas tracejadas em ciano mostram caminhos/pisos táteis registrados.</p>
+
+      <div class="linha-botoes">
+        <button class="btn btn-verde" onclick="ativarGPSBussola()">🚶 Ativar GPS & Bússola</button>
+        <button class="btn" onclick="enquadrarMapa()">🗺️ Enquadrar Pontos</button>
+        <button class="btn btn-voz" onclick="lerDirecaoMaisProxima()">🔊 Ouvir Menor Distância</button>
+      </div>
+
+      <div class="painel-navegacao">
+        <div>🧭 <strong>Bússola:</strong> <span id="bussola-info">Aguardando sensor de orientação...</span></div>
+        <div>🟢 <strong>Menor Distância (Verde-Limão):</strong> <span id="alvo-menor-distancia">Calculando...</span></div>
+        <div>📏 <strong>Distância & Direção:</strong> <span id="detalhe-menor-distancia">--</span> | 🏃 <strong>Velocidade:</strong> <span id="velocidade-gps">0.0 km/h</span></div>
+      </div>
+
+      <div class="mapa-wrapper">
+        <span class="cardeal c-norte">N</span>
+        <span class="cardeal c-sul">S</span>
+        <span class="cardeal c-leste">L</span>
+        <span class="cardeal c-oeste">O</span>
         <div id="map"></div>
       </div>
-      <br>
-      <button class="btn btn-voz" onclick="lerNavegacaoVoz()">🔊 Ouvir Distância e Direção</button>
+
+      <h3>📋 Tabela Exclusiva de Coletas</h3>
+      <div class="tabela-responsiva">
+        <table id="tabela-coletas">
+          <thead>
+            <tr>
+              <th>Material</th>
+              <th>Ponto</th>
+              <th>Peso (kg)</th>
+              <th>Distância</th>
+              <th>Equipe</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Câmera IA / RA: Solo, Trepidação, Piso Tátil & Reconhecimento Visual -->
+    <div class="card">
+      <h2>📷 Câmera IA / Realidade Aumentada (Solo, Piso Tátil, Vibração & Objetos)</h2>
+      <p>
+        Analisa o solo pela câmera para alertar sobre <strong>buracos/desníveis</strong> e <strong>pisos táteis (linhas direcionais)</strong> para PcD, grava automaticamente o trajeto quando há <strong>trepidação/vibração</strong> ou alerta, e identifica cores/objetos na câmera (como <strong>sinaleiro vermelho, amarelo ou verde</strong>, <strong>carro</strong> ou <strong>porta</strong>).
+      </p>
+
+      <div class="linha-botoes">
+        <button class="btn btn-arduino" onclick="iniciarCameraIARA()">📸 Ligar Câmera IA/RA</button>
+        <button class="btn btn-perigo" onclick="pararCameraIARA()">⏹️ Desligar Câmera</button>
+        <button class="btn btn-verde" onclick="registrarTrechoSoloManual()">🛤️ Gravar Trecho no Mapa</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="camera-box">
+          <video id="video-ra" autoplay playsinline muted></video>
+          <canvas id="canvas-ra" class="hidden"></canvas>
+          <div id="overlay-ra" class="overlay-ra">Aguardando câmera...</div>
+        </div>
+
+        <div class="painel-ia">
+          <div>🕳️ <strong>Análise do Solo / Piso Tátil:</strong> <span id="status-solo">Inativo</span></div>
+          <div>📳 <strong>Trepidação / Vibração:</strong> <span id="status-vibracao">Estável</span></div>
+          <div>🚦 <strong>Visão / RA (Sinaleiro & Objetos):</strong> <span id="status-objeto-ra">Nenhum objeto analisado</span></div>
+          <div>🛤️ <strong>Trechos Gravados no Mapa:</strong> <span id="total-trechos">0</span></div>
+          <p id="alerta-acessibilidade-ra" class="destaque-info">Sem alertas no momento.</p>
+        </div>
+      </div>
+
+      <h3>📋 Registro Automático de Solo / Trepidação / Piso Tátil</h3>
+      <div class="tabela-responsiva">
+        <table id="tabela-eventos-solo">
+          <thead>
+            <tr>
+              <th>Hora</th>
+              <th>Evento</th>
+              <th>Detalhe</th>
+              <th>Coordenadas</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== ABA 3: TEMPERATURA & ENERGIA ==================== -->
+  <section id="aba-temp-energia" class="tab-panel">
+    <!-- Bloco 3A: Tabela Separada de Temperaturas (2 Caixas + Água) -->
+    <div class="card">
+      <h2>🌡️ Tabela de Temperaturas (2 Caixas da Maquete & Água)</h2>
+      <p>
+        Registre separadamente a <strong>Caixa A (Sem proteção)</strong>, a <strong>Caixa B (Com proteção: caixa de leite aberta + alumínio entre forro e telha)</strong> e a <strong>Temperatura da Água</strong> (aquecimento solar PET / mangueira preta / termossifão).
+      </p>
+
+      <div class="grid-2">
+        <div>
+          <label for="temp-equipe">Equipe / Medição:</label>
+          <input type="text" id="temp-equipe" placeholder="Ex: Equipe Física 2A" />
+        </div>
+        <div>
+          <label for="temp-caixa-sem">Caixa A — Sem Proteção (°C):</label>
+          <input type="number" step="0.1" id="temp-caixa-sem" value="34.0" />
+        </div>
+        <div>
+          <label for="temp-caixa-com">Caixa B — Com Proteção (Alumínio / Leite) (°C):</label>
+          <input type="number" step="0.1" id="temp-caixa-com" value="27.5" />
+        </div>
+        <div>
+          <label for="temp-agua-inicial">Água — Temperatura Inicial (°C):</label>
+          <input type="number" step="0.1" id="temp-agua-inicial" value="21.0" />
+        </div>
+        <div>
+          <label for="temp-agua-final">Água — Temperatura Final / Aquecida (°C):</label>
+          <input type="number" step="0.1" id="temp-agua-final" value="43.0" />
+        </div>
+        <div>
+          <label for="temp-massa-kg">Massa / Volume de Água (kg ou L):</label>
+          <input type="number" step="0.1" id="temp-massa-kg" value="20" />
+        </div>
+      </div>
+
+      <div class="linha-botoes">
+        <button class="btn btn-arduino" onclick="conectarArduinoSerial()">🔌 Ler Temperatura via Arduino USB</button>
+        <button class="btn btn-verde" onclick="salvarTemperatura()">🌡️ Salvar Temperaturas na Tabela</button>
+        <button class="btn btn-voz" onclick="lerResumoTemperatura()">🔊 Ouvir Temperaturas</button>
+      </div>
+      <p id="status-temp" class="status-msg"></p>
+
+      <div class="tabela-responsiva">
+        <table id="tabela-temperaturas">
+          <thead>
+            <tr>
+              <th>Equipe</th>
+              <th>Caixa A (Sem)</th>
+              <th>Caixa B (Com)</th>
+              <th>ΔT Caixa</th>
+              <th>Água (Ti → Tf)</th>
+              <th>Calor Q (kcal)</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Bloco 3B: Energia Diária/Mensal vs. Economia Térmica Solar (Termolar) -->
+    <div class="card">
+      <h2>⚡ Consumo de Energia (Diário e Mensal) vs. Economia Solar Térmica</h2>
+      <p>
+        Cadastre aparelhos (ex.: <strong>Chuveiro Elétrico</strong>), informe a <strong>potência (W)</strong>, <strong>número de pessoas</strong> e <strong>tempo de uso (min/dia)</strong>. O valor do <strong>kWh (R$)</strong> é buscado automaticamente da configuração/planilha.
+      </p>
+
+      <div class="grid-2">
+        <div>
+          <label for="tarifa-kwh">Valor do kWh (R$/kWh — automático/editável):</label>
+          <input type="number" step="0.01" id="tarifa-kwh" value="0.85" onchange="recalcularEnergiaETabela()" />
+        </div>
+        <div>
+          <label for="perc-economia-solar">Economia pelo Sistema Térmico Solar / Termolar (%):</label>
+          <input type="number" step="1" min="0" max="100" id="perc-economia-solar" value="65" onchange="recalcularEnergiaETabela()" />
+        </div>
+        <div>
+          <label for="aparelho-nome">Tipo de Aparelho:</label>
+          <select id="aparelho-nome">
+            <option value="Chuveiro Elétrico">Chuveiro Elétrico</option>
+            <option value="Torneira / Aquecedor Elétrico">Torneira / Aquecedor Elétrico</option>
+            <option value="Geladeira">Geladeira</option>
+            <option value="Televisão">Televisão</option>
+            <option value="Iluminação LED">Iluminação LED</option>
+            <option value="Máquina de Lavar">Máquina de Lavar</option>
+          </select>
+        </div>
+        <div>
+          <label for="aparelho-potencia">Potência do Aparelho (Watts - W):</label>
+          <input type="number" step="1" id="aparelho-potencia" value="5500" />
+        </div>
+        <div>
+          <label for="aparelho-pessoas">Número de Pessoas:</label>
+          <input type="number" step="1" min="1" id="aparelho-pessoas" value="4" />
+        </div>
+        <div>
+          <label for="aparelho-minutos">Tempo de Utilização por Pessoa/Dia (minutos):</label>
+          <input type="number" step="1" min="1" id="aparelho-minutos" value="10" />
+        </div>
+      </div>
+
+      <div class="linha-botoes">
+        <button class="btn" onclick="buscarTarifaAutomatica()">🔄 Buscar Valor do kWh</button>
+        <button class="btn btn-verde" onclick="adicionarAparelhoEnergia()">➕ Adicionar Aparelho e Calcular</button>
+      </div>
+
+      <div class="tabela-responsiva">
+        <table id="tabela-energia">
+          <thead>
+            <tr>
+              <th>Aparelho</th>
+              <th>Potência (W)</th>
+              <th>Pessoas</th>
+              <th>Min/Dia</th>
+              <th>Diário (kWh)</th>
+              <th>Mensal 30d (kWh)</th>
+              <th>Gasto Mensal (R$)</th>
+              <th>Economia Solar (R$)</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+          <tfoot>
+            <tr class="linha-total">
+              <td colspan="4"><strong>TOTAL DO MÊS (30 DIAS)</strong></td>
+              <td id="total-diario-kwh">0.00 kWh</td>
+              <td id="total-mensal-kwh">0.00 kWh</td>
+              <td id="total-mensal-rs">R$ 0,00</td>
+              <td id="total-economia-rs">R$ 0,00</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <h3>📊 Gráfico: Consumo Elétrico Mensal vs. Economia pelo Sistema Térmico Solar</h3>
+      <canvas id="grafico-energia" width="760" height="280"></canvas>
+    </div>
+  </section>
+
+  <!-- ==================== ABA 4: AJUDA, FÓRMULAS & OBJETOS ==================== -->
+  <section id="aba-ajuda" class="tab-panel">
+    <div class="card">
+      <h2>📘 Guia de Fórmulas, Física Térmica & Observações</h2>
+      <ul class="lista-explicacao">
+        <li>
+          <strong>Entropia de Senha:</strong> $C = N^L$ (total de combinações) e $H = L \cdot \log_2(C)$ (entropia em bits). Quanto maior $H$, mais difícil adivinhar por tentativa.
+        </li>
+        <li>
+          <strong>Variação de Temperatura e Calor Sensível:</strong> $\Delta T = T_{\text{final}} - T_{\text{inicial}}$ e $Q = m \cdot c \cdot \Delta T$. Para a água, $c \approx 1\text{ kcal/kg}\cdot{}^\circ\text{C}$ (ou $1\text{ cal/g}\cdot{}^\circ\text{C}$).
+        </li>
+        <li>
+          <strong>Aquecimento Solar (Garrafa PET + Mangueira Preta + Termossifão):</strong> A cor preta absorve radiação solar e transfere calor por <strong>condução</strong> para a mangueira e a água. A água aquecida fica menos densa e tende a subir, enquanto a água mais fria desce da caixa d'água/reservatório, estabelecendo a circulação por <strong>convecção térmica</strong>.
+        </li>
+        <li>
+          <strong>Isolamento Térmico (Caixa de Leite Aberta + Papel Alumínio entre Forro e Telha):</strong> O alumínio ajuda a refletir parte da <strong>irradiação térmica</strong> vinda da cobertura, reduzindo o ganho de calor no ambiente interno quando bem instalado com espaço de ar (sem encostar diretamente em superfícies quentes que conduzam calor para dentro).
+        </li>
+        <li>
+          <strong>Consumo de Energia Elétrica:</strong> $E_{\text{kWh}} = \frac{P_{(\text{W})} \cdot t_{(\text{horas})}}{1000}$ e Custo Mensal $= E_{\text{mensal}} \times \text{Tarifa}_{\text{kWh}}$.
+        </li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>👁️ Cadastro de Objetos para Câmera IA / RA (Lista Pronta + Tabela)</h2>
+      <p>
+        Cadastre objetos e sinais visuais (como <strong>Sinaleiro Vermelho/Amarelo/Verde</strong>, <strong>Carro</strong>, <strong>Porta</strong>, <strong>Piso Tátil</strong> ou <strong>Buraco</strong>) para o reconhecimento visual/sonoro e envio à planilha.
+      </p>
+
+      <div class="grid-2">
+        <div>
+          <label for="obj-nome">Nome do Objeto / Sinal:</label>
+          <input type="text" id="obj-nome" placeholder="Ex: Sinaleiro Vermelho / Porta / Carro" />
+        </div>
+        <div>
+          <label for="obj-cor-alerta">Cor / Alerta Sonoro:</label>
+          <input type="text" id="obj-cor-alerta" placeholder="Ex: Vermelho — Atenção, pare!" />
+        </div>
+      </div>
+      <div class="linha-botoes">
+        <button class="btn btn-verde" onclick="adicionarObjetoRA()">➕ Cadastrar Objeto na Tabela</button>
+        <button class="btn" onclick="restaurarObjetosPadrao()">♻️ Carregar Lista Pronta</button>
+      </div>
+
+      <div class="tabela-responsiva">
+        <table id="tabela-objetos">
+          <thead>
+            <tr>
+              <th>Objeto / Sinal</th>
+              <th>Cor / Alerta</th>
+              <th>Origem</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Widget Oficial VLibras (PcD Auditivo) -->
+  <div vw class="enabled">
+    <div vw-access-button class="active"></div>
+    <div vw-plugin-wrapper>
+      <div class="vw-plugin-top-wrapper"></div>
     </div>
   </div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script>
-  const URL_DA_PLANILHA = "https://script.google.com/macros/s/AKfycbzYMlOmeTgGinTgrOMZesH3tfSCagB3iB91u4xAUUEACOnquTebNVh5fLuF-K3DOGAf/exec";
-
-  let fonte = 19, map;
-  let userLat = -25.585, userLng = -49.405;
-  let pontosColeta = [
-    { ponto: "Base Escola (Padrão)", lat: -25.585, lng: -49.405, kg: 30 },
-    { ponto: "Associação Bairro Sul", lat: -25.588, lng: -49.408, kg: 20 }
-  ];
-  let camadaMarcadores;
-
-  function normalizarNumero(valor) {
-    if (typeof valor === "number") return valor;
-    if (typeof valor === "string") {
-      return parseFloat(valor.replace(",", ".").trim());
-    }
-    return NaN;
-  }
-
-  function coordenadasValidas(lat, lng) {
-    return (
-      typeof lat === "number" &&
-      typeof lng === "number" &&
-      !isNaN(lat) &&
-      !isNaN(lng) &&
-      lat >= -90 && lat <= 90 &&
-      lng >= -180 && lng <= 180
-    );
-  }
-
-  function mudarFonte(d) {
-    fonte = Math.max(14, Math.min(32, fonte + d));
-    document.documentElement.style.setProperty('--font', fonte + 'px');
-  }
-
-  function falar(txt) {
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(txt);
-    u.lang = 'pt-BR';
-    window.speechSynthesis.speak(u);
-  }
-
-  const teclas = ['1','2','3','4','5','6','7','8','9','0','A','B','C','@','#'];
-  const tecDiv = document.getElementById('teclado');
-  teclas.forEach(t => {
-    const b = document.createElement('button');
-    b.className = 'key';
-    b.innerText = t;
-    b.onclick = () => {
-      const c = document.getElementById('campo-senha');
-      c.value += t;
-      const L = c.value.length;
-      const temMaiuscula = /[A-Z]/.test(c.value);
-      const temSimbolo = /[@#]/.test(c.value);
-      let C = 10;
-      if (temMaiuscula && temSimbolo) C = 38;
-      else if (temMaiuscula) C = 36;
-      else if (temSimbolo) C = 12;
-      const H = (L * Math.log2(C)).toFixed(1);
-      document.getElementById('info-entropia').innerText = `Comprimento: ${L} | Entropia (H): ${H} bits`;
-      falar(t);
-    };
-    tecDiv.appendChild(b);
-  });
-
-  function limparSenha() {
-    document.getElementById('campo-senha').value = '';
-    document.getElementById('info-entropia').innerText = 'Entropia (H): 0 bits';
-  }
-
-  function entrar() {
-    if (document.getElementById('campo-senha').value.length < 4) {
-      falar('Digite pelo menos 4 caracteres.');
-      return;
-    }
-    document.getElementById('tela-login').classList.add('hidden');
-    document.getElementById('tela-dashboard').classList.remove('hidden');
-    falar('Acesso liberado. Carregando mapa e pontos de coleta.');
-    iniciarMapa();
-    carregarPontosDaPlanilha();
-  }
-
-  async function conectarArduino() {
-    if (!("serial" in navigator)) {
-      alert("Use Google Chrome ou Microsoft Edge no computador para conectar o Arduino USB.");
-      return;
-    }
-    try {
-      const porta = await navigator.serial.requestPort();
-      await porta.open({ baudRate: 9600 });
-      document.getElementById('status-arduino').innerText = "✅ Arduino Conectado! Lendo ao vivo...";
-      falar("Arduino conectado.");
-      const decoder = new TextDecoderStream();
-      porta.readable.pipeTo(decoder.writable);
-      const reader = decoder.readable.getReader();
-      let buffer = "";
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += value;
-        const linhas = buffer.split("\n");
-        buffer = linhas.pop();
-        for (let linha of linhas) {
-          const match = linha.trim().match(/-?\d+(\.\d+)?/);
-          if (match) {
-            const temp = parseFloat(match[0]);
-            if (!isNaN(temp)) document.getElementById('tempCasa').value = temp.toFixed(1);
-          }
-        }
-      }
-    } catch (e) {
-      document.getElementById('status-arduino').innerText = "⚠️ Conexão cancelada ou porta USB ocupada.";
-    }
-  }
-
-  function pegarGPS() {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(pos => {
-        userLat = pos.coords.latitude;
-        userLng = pos.coords.longitude;
-        document.getElementById('coords').value = `${userLat.toFixed(5)}, ${userLng.toFixed(5)}`;
-        atualizarMapaEPontoProximo(true);
-        falar('Coordenadas capturadas.');
-      });
-    }
-  }
-
-  function calcularDistanciaMetros(lat1, lon1, lat2, lon2) {
-    const R = 6371000;
-    const dLat = (lat2 - lat1) * Math.PI / 180;
-    const dLon = (lon2 - lon1) * Math.PI / 180;
-    const a =
-      Math.sin(dLat / 2) ** 2 +
-      Math.cos(lat1 * Math.PI / 180) *
-      Math.cos(lat2 * Math.PI / 180) *
-      Math.sin(dLon / 2) ** 2;
-    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  }
-
-  function direcaoCardeal(lat1, lon1, lat2, lon2) {
-    const ns = lat2 >= lat1 ? "Norte" : "Sul";
-    const lo = lon2 >= lon1 ? "Leste" : "Oeste";
-    return `${ns}-${lo}`;
-  }
-
-  function iniciarMapa() {
-    if (map) {
-      map.invalidateSize();
-      atualizarMapaEPontoProximo(true);
-      return;
-    }
-    map = L.map('map').setView([userLat, userLng], 15);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap'
-    }).addTo(map);
-    camadaMarcadores = L.layerGroup().addTo(map);
-    atualizarMapaEPontoProximo(true);
-  }
-
-  function enquadrarTodosPontos() {
-    if (!map) return;
-    const coords = [];
-    if (coordenadasValidas(userLat, userLng)) coords.push([userLat, userLng]);
-    pontosColeta.forEach(p => {
-      const lat = normalizarNumero(p.lat);
-      const lng = normalizarNumero(p.lng);
-      if (coordenadasValidas(lat, lng)) coords.push([lat, lng]);
-    });
-    if (coords.length > 1) {
-      map.fitBounds(coords, { padding: [35, 35], maxZoom: 16 });
-    } else if (coords.length === 1) {
-      map.setView(coords[0], 15);
-    }
-  }
-
-  function atualizarMapaEPontoProximo(ajustarZoom = false) {
-    if (!camadaMarcadores || !map) return;
-    camadaMarcadores.clearLayers();
-
-    if (coordenadasValidas(userLat, userLng)) {
-      L.circleMarker([userLat, userLng], { color: '#00D4FF', radius: 10, fillOpacity: 1 })
-        .addTo(camadaMarcadores)
-        .bindPopup("📍 Você está aqui");
-    }
-
-    const validos = pontosColeta
-      .map(p => ({
-        ...p,
-        lat: normalizarNumero(p.lat),
-        lng: normalizarNumero(p.lng),
-        kg: normalizarNumero(p.kg) || 0
-      }))
-      .filter(p => coordenadasValidas(p.lat, p.lng));
-
-    if (validos.length === 0) {
-      document.getElementById('alvo-proximo').innerText = "Nenhum ponto válido no mapa";
-      document.getElementById('distancia-restante').innerText = "--";
-      return;
-    }
-
-    let idxMaisProximo = 0;
-    let menorDist = Infinity;
-    validos.forEach((p, idx) => {
-      const d = calcularDistanciaMetros(userLat, userLng, p.lat, p.lng);
-      if (d < menorDist) {
-        menorDist = d;
-        idxMaisProximo = idx;
-      }
-    });
-
-    const iconeLimao = L.divIcon({
-      className: 'pino-proximo-wrapper',
-      html: '<div class="pino-proximo-circulo"></div>',
-      iconSize: [32, 32],
-      iconAnchor: [16, 16]
-    });
-
-    validos.forEach((p, idx) => {
-      const dMetros = Math.round(calcularDistanciaMetros(userLat, userLng, p.lat, p.lng));
-      const dir = direcaoCardeal(userLat, userLng, p.lat, p.lng);
-      const rotuloDist = dMetros >= 1000
-        ? `${(dMetros / 1000).toFixed(2)} km`
-        : `${dMetros} metros`;
-      const desc = `${p.ponto || "Ponto de Coleta"} (${p.kg} kg) — Menor distância: ${rotuloDist} na direção ${dir}`;
-
-      let marker;
-      if (idx === idxMaisProximo) {
-        marker = L.marker([p.lat, p.lng], { icon: iconeLimao, zIndexOffset: 500 }).addTo(camadaMarcadores);
-        document.getElementById('alvo-proximo').innerText = `${p.ponto || "Ponto"} (${p.kg} kg)`;
-        document.getElementById('distancia-restante').innerText = `${rotuloDist} (${dir})`;
-      } else {
-        marker = L.marker([p.lat, p.lng]).addTo(camadaMarcadores);
-      }
-      marker.bindPopup(desc);
-      marker.on('click', () => falar(desc));
-    });
-
-    if (ajustarZoom) {
-      enquadrarTodosPontos();
-    }
-  }
-
-  function ativarNavegacaoAoVivo() {
-    falar("Navegação ao vivo e bússola ativadas. Caminhe com o celular para ver a distância diminuir.");
-
-    if (navigator.geolocation) {
-      navigator.geolocation.watchPosition(pos => {
-        userLat = pos.coords.latitude;
-        userLng = pos.coords.longitude;
-        const velKmh = pos.coords.speed ? (pos.coords.speed * 3.6).toFixed(1) : "0.0";
-        document.getElementById('velocidade-atual').innerText = `${velKmh} km/h`;
-        atualizarMapaEPontoProximo(false);
-      }, null, { enableHighAccuracy: true });
-    }
-
-    if (window.DeviceOrientationEvent) {
-      if (typeof DeviceOrientationEvent.requestPermission === 'function') {
-        DeviceOrientationEvent.requestPermission().then(res => {
-          if (res === 'granted') window.addEventListener('deviceorientation', atualizarBussola);
-        });
-      } else {
-        window.addEventListener('deviceorientationabsolute', atualizarBussola);
-        window.addEventListener('deviceorientation', atualizarBussola);
-      }
-    }
-  }
-
-  function atualizarBussola(event) {
-    let graus = event.webkitCompassHeading || (360 - event.alpha);
-    if (graus !== null && !isNaN(graus)) {
-      graus = Math.round(graus % 360);
-      let ponto = "Norte";
-      if (graus >= 45 && graus < 135) ponto = "Leste";
-      else if (graus >= 135 && graus < 225) ponto = "Sul";
-      else if (graus >= 225 && graus < 315) ponto = "Oeste";
-      document.getElementById('bussola-graus').innerText = `${graus}° (${ponto})`;
-    }
-  }
-
-  function lerNavegacaoVoz() {
-    const alvo = document.getElementById('alvo-proximo').innerText;
-    const dist = document.getElementById('distancia-restante').innerText;
-    const vel = document.getElementById('velocidade-atual').innerText;
-    falar(`Ponto verde-limão mais próximo: ${alvo}. Falta ${dist}. Sua velocidade atual é ${vel}.`);
-  }
-
-  function lerResumoDados() {
-    const tc = document.getElementById('tempCasa').value;
-    const ta = document.getElementById('tempAgua').value;
-    const l = document.getElementById('litros').value;
-    falar(`Temperatura interna da casa: ${tc} graus. Água aquecida: ${l} litros a ${ta} graus Celsius.`);
-  }
-
-  function carregarPontosDaPlanilha() {
-    if (!URL_DA_PLANILHA.startsWith("http")) return;
-    fetch(URL_DA_PLANILHA)
-      .then(res => res.json())
-      .then(dados => {
-        if (Array.isArray(dados) && dados.length > 0) {
-          pontosColeta = dados;
-          atualizarMapaEPontoProximo(true);
-        }
-      })
-      .catch(() => console.log("Usando pontos locais."));
-  }
-
-  function enviarParaPlanilha() {
-    const novoPonto = {
-      equipe: document.getElementById('equipe').value || "Equipe",
-      tempCasa: document.getElementById('tempCasa').value,
-      tempAgua: document.getElementById('tempAgua').value,
-      litros: document.getElementById('litros').value,
-      ponto: document.getElementById('ponto').value || "Ponto Coleta",
-      lat: userLat,
-      lng: userLng,
-      kg: document.getElementById('kg').value
-    };
-
-    pontosColeta.push(novoPonto);
-    atualizarMapaEPontoProximo(true);
-    document.getElementById('status-envio').innerText = "Ponto verde-limão atualizado no mapa! Gravando na planilha...";
-
-    if (URL_DA_PLANILHA.startsWith("http")) {
-      fetch(URL_DA_PLANILHA, { method: "POST", body: JSON.stringify(novoPonto) })
-        .then(() => {
-          document.getElementById('status-envio').innerText = "✅ Gravado na Planilha e sincronizado!";
-          falar("Dados gravados na planilha.");
-        })
-        .catch(() => {
-          document.getElementById('status-envio').innerText = "⚠️ Salvo no mapa (verifique o link da planilha).";
-        });
-    }
-  }
-</script>
+  <script src="https://vlibras.gov.br/app/vlibras-plugin.js"></script>
+  <script>
+    new window.VLibras.Widget('https://vlibras.gov.br/app');
+  </script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
