@@ -1,14 +1,14 @@
-// Substitua pela URL do seu Web App do Google Apps Script se quiser sincronizar direto com a Planilha Google
-const URL_PLANILHA_API = "https://script.google.com/macros/s/AKfycbxHDqZAp9ZJOjz1JjBc8nw2KtUhWSWY46vNsucYnrzKRxPwu60f5TtfIxPt5lyqnptf/exec";
+// UTF-8 Encoding Guaranteed
+const URL_PLANILHA_API = "https://script.google.com/macros/s/AKfycbzYMlOmeTgGinTgrOMZesH3tfSCagB3iB91u4xAUUEACOnquTebNVh5fLuF-K3DOGAf/exec";
 
 const STORAGE_KEYS = {
-  PERFIL: "seliga_perfil_local_v1",
-  SENHAS: "seliga_senhas_v1",
-  COLETAS: "seliga_coletas_v1",
-  TEMPERATURAS: "seliga_temperaturas_v1",
-  ENERGIA: "seliga_energia_v1",
-  OBJETOS: "seliga_objetos_v1",
-  TRECHOS: "seliga_trechos_solo_v1"
+  PERFIL: "seliga_perfil_local_v2",
+  OPERADORES: "seliga_operadores_sha256_v2",
+  COLETAS: "seliga_coletas_v2",
+  TEMPERATURAS: "seliga_temperaturas_v2",
+  ENERGIA: "seliga_energia_v2",
+  OBJETOS: "seliga_objetos_v2",
+  TRECHOS: "seliga_trechos_solo_v2"
 };
 
 let usuarioVerificado = null;
@@ -16,24 +16,43 @@ let fontePx = 19;
 let map = null;
 let camadaMarcadores = null;
 let camadaTrechos = null;
+let camadaTrepidacoes = null;
 let userLat = -25.585;
 let userLng = -49.405;
 let trechoAtual = [];
 let trechosGravados = [];
+let ultimaRespostaBot = "Olá! Estou conectado ao painel Se Liga PR.";
 
 let streamRA = null;
 let loopRA = null;
 let ultimoFrameCinza = null;
 let ultimaFalaRA = 0;
 
-let senhasCadastradas = [
-  { usuario: "Monitor Se Liga", senha: "1234", entropia: "13.3", origem: "Padrão Local" },
-  { usuario: "Equipe Sustentável", senha: "A1@B", entropia: "20.8", origem: "Padrão Local" }
+// Senhas padrão pré-calculadas com SHA-256 (senhas originais nunca são exibidas na interface)
+// "1234" -> 03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4
+// "A1@B" -> c20c64053a7a2b5788f596b1f81b396b20eb5d98ef5a8981f6e33c18b62c25f0
+let operadoresCadastrados = [
+  {
+    nome: "Monitor Se Liga",
+    cpf: "000.000.000-00",
+    email: "monitor@escola.pr.gov.br",
+    telefone: "(41) 99999-0001",
+    entropia: "13.3",
+    senhaHash: "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4"
+  },
+  {
+    nome: "Equipe Sustentável",
+    cpf: "111.111.111-11",
+    email: "equipe@escola.pr.gov.br",
+    telefone: "(41) 99999-0002",
+    entropia: "20.8",
+    senhaHash: "c20c64053a7a2b5788f596b1f81b396b20eb5d98ef5a8981f6e33c18b62c25f0"
+  }
 ];
 
 let pontosColeta = [
-  { material: "Garrafas PET", ponto: "Base Escola (Padrão)", kg: 30, lat: -25.585, lng: -49.405, equipe: "Equipe Base" },
-  { material: "Caixas de Leite (Tetra Pak)", ponto: "Associação Bairro Sul", kg: 20, lat: -25.588, lng: -49.408, equipe: "Logística 1B" }
+  { material: "Garrafas PET", ponto: "Base Escola (Padrão)", kg: 30, lat: -25.585, lng: -49.405, equipe: "Equipe Base", telefone: "(41) 99999-0001" },
+  { material: "Caixas de Leite (Tetra Pak)", ponto: "Associação Bairro Sul", kg: 20, lat: -25.588, lng: -49.408, equipe: "Logística 1B", telefone: "(41) 99999-0002" }
 ];
 
 let registrosTemperatura = [
@@ -62,7 +81,7 @@ window.addEventListener("DOMContentLoaded", () => {
   aplicarPerfilVisual();
   montarTecladoSenha();
   atualizarEntropiaUI();
-  renderTabelaSenhas();
+  renderTabelaOperadores();
   renderTabelaColetas();
   renderTabelaTemperaturas();
   recalcularEnergiaETabela();
@@ -72,8 +91,11 @@ window.addEventListener("DOMContentLoaded", () => {
 });
 
 function carregarEstadoLocal() {
-  const sSenhas = localStorage.getItem(STORAGE_KEYS.SENHAS);
-  if (sSenhas) senhasCadastradas = JSON.parse(sSenhas);
+  const sOp = localStorage.getItem(STORAGE_KEYS.OPERADORES);
+  if (sOp) {
+    const parsed = JSON.parse(sOp);
+    if (Array.isArray(parsed) && parsed.length > 0) operadoresCadastrados = parsed;
+  }
 
   const sColetas = localStorage.getItem(STORAGE_KEYS.COLETAS);
   if (sColetas) pontosColeta = JSON.parse(sColetas);
@@ -107,6 +129,116 @@ function vibrar(padrao = [120, 60, 120]) {
   if ("vibrate" in navigator) {
     navigator.vibrate(padrao);
   }
+}
+
+// ==================== MÁSCARAS CPF E WHATSAPP ====================
+function mascaraCPF(campo) {
+  let v = campo.value.replace(/\D/g, "").slice(0, 11);
+  v = v.replace(/(\d{3})(\d)/, "$1.$2");
+  v = v.replace(/(\d{3})(\d)/, "$1.$2");
+  v = v.replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+  campo.value = v;
+}
+
+function mascaraTelefone(campo) {
+  let v = campo.value.replace(/\D/g, "").slice(0, 11);
+  if (v.length > 10) {
+    v = v.replace(/^(\d{2})(\d{5})(\d{4}).*/, "($1) $2-$3");
+  } else if (v.length > 6) {
+    v = v.replace(/^(\d{2})(\d{4})(\d{0,4}).*/, "($1) $2-$3");
+  } else if (v.length > 2) {
+    v = v.replace(/^(\d{2})(\d{0,5})/, "($1) $2");
+  }
+  campo.value = v;
+}
+
+function formatarLinkWhatsApp(telefone, mensagem) {
+  let digits = String(telefone || "").replace(/\D/g, "");
+  if (digits.length === 10 || digits.length === 11) {
+    digits = "55" + digits;
+  }
+  const textoCodificado = encodeURIComponent(mensagem);
+  return digits.length >= 12
+    ? `https://wa.me/${digits}?text=${textoCodificado}`
+    : `https://wa.me/?text=${textoCodificado}`;
+}
+
+// ==================== CRIPTOGRAFIA SHA-256 (WEB CRYPTO + FALLBACK) ====================
+async function gerarHashSHA256(texto) {
+  if (window.crypto && window.crypto.subtle) {
+    const encoder = new TextEncoder();
+    const data = encoder.encode(texto);
+    const hashBuffer = await window.crypto.subtle.digest("SHA-256", data);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    return hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+  // Fallback SHA-256 puro em JS caso o navegador esteja em contexto sem crypto.subtle
+  return sha256Fallback(texto);
+}
+
+function sha256Fallback(ascii) {
+  function rightRotate(value, amount) {
+    return (value >>> amount) | (value << (32 - amount));
+  }
+  const mathPow = Math.pow;
+  const maxWord = mathPow(2, 32);
+  let result = "";
+  const words = [];
+  const asciiBitLength = ascii.length * 8;
+  const hash = [];
+  const k = [];
+  let primeCounter = 0;
+  const isComposite = {};
+  for (let candidate = 2; primeCounter < 64; candidate++) {
+    if (!isComposite[candidate]) {
+      for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+      hash[primeCounter] = (mathPow(candidate, 0.5) * maxWord) | 0;
+      k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+    }
+  }
+  ascii += "\x80";
+  while ((ascii.length % 64) - 56) ascii += "\x00";
+  for (let i = 0; i < ascii.length; i++) {
+    const j = ascii.charCodeAt(i);
+    words[i >> 2] |= j << (((3 - i) % 4) * 8);
+  }
+  words[words.length] = (asciiBitLength / maxWord) | 0;
+  words[words.length] = asciiBitLength;
+  for (let j = 0; j < words.length;) {
+    const w = words.slice(j, (j += 16));
+    const oldHash = hash.slice(0);
+    for (let i = 0; i < 64; i++) {
+      const w15 = w[i - 15], w2 = w[i - 2];
+      const a = hash[0], e = hash[4];
+      const temp1 =
+        hash[7] +
+        (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25)) +
+        ((e & hash[5]) ^ (~e & hash[6])) +
+        k[i] +
+        (w[i] =
+          i < 16
+            ? w[i]
+            : (w[i - 16] +
+                (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3)) +
+                w[i - 7] +
+                (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))) |
+              0);
+      const temp2 =
+        (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22)) +
+        ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+      hash.unshift((temp1 + temp2) | 0);
+      hash[4] = (hash[4] + temp1) | 0;
+      hash.pop();
+    }
+    for (let i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+  }
+  for (let i = 0; i < 8; i++) {
+    for (let j = 3; j + 1; j--) {
+      const b = (hash[i] >> (j * 8)) & 255;
+      result += (b < 16 ? "0" : "") + b.toString(16);
+    }
+  }
+  return result;
 }
 
 // ==================== PERFIL LOCAL (CORES E LETRAS) ====================
@@ -156,7 +288,7 @@ function trocarAba(idAba) {
   }
 }
 
-// ==================== ABA 1: SENHA & ENTROPIA ====================
+// ==================== ABA 1: CADASTRO, SENHA & SHA-256 ====================
 function montarTecladoSenha() {
   const teclas = ["1","2","3","4","5","6","7","8","9","0","A","B","C","@","#"];
   const container = document.getElementById("teclado-senha");
@@ -187,11 +319,17 @@ function calcularEntropiaBits(senha) {
   return { L, C, H };
 }
 
-function atualizarEntropiaUI() {
+async function atualizarEntropiaUI() {
   const senha = document.getElementById("campo-senha").value;
   const { L, C, H } = calcularEntropiaBits(senha);
+  if (!senha) {
+    document.getElementById("info-entropia").innerText =
+      "Comprimento (L): 0 | Conjunto (C): 10 | Entropia (H): 0.0 bits | Hash SHA-256: aguardando...";
+    return;
+  }
+  const hash = await gerarHashSHA256(senha);
   document.getElementById("info-entropia").innerText =
-    `Comprimento (L): ${L} | Conjunto (C): ${C} | Entropia (H): ${H} bits`;
+    `Comprimento (L): ${L} | Conjunto (C): ${C} | Entropia (H): ${H} bits | SHA-256: ${hash.slice(0, 16)}...`;
 }
 
 function limparSenha() {
@@ -199,24 +337,40 @@ function limparSenha() {
   atualizarEntropiaUI();
 }
 
-function renderTabelaSenhas() {
+function renderTabelaOperadores() {
   const tbody = document.querySelector("#tabela-senhas tbody");
   tbody.innerHTML = "";
-  senhasCadastradas.forEach(item => {
+  operadoresCadastrados.forEach(op => {
+    const hashCurto = op.senhaHash ? `${op.senhaHash.slice(0, 14)}...${op.senhaHash.slice(-6)}` : "SHA-256 Oculto";
+    const msgWhats = `Olá ${op.nome}! Seu acesso ao Painel Se Liga PR está ativo.`;
+    const linkWhats = formatarLinkWhatsApp(op.telefone, msgWhats);
+
     const tr = document.createElement("tr");
     tr.innerHTML = `
-      <td>${escaparHTML(item.usuario)}</td>
-      <td>${escaparHTML(item.senha)}</td>
-      <td>${escaparHTML(String(item.entropia))} bits</td>
-      <td>${escaparHTML(item.origem || "Tabela")}</td>
+      <td>${escaparHTML(op.nome)}</td>
+      <td>${escaparHTML(op.cpf || "-")}</td>
+      <td>${escaparHTML(op.email || "-")}</td>
+      <td>${escaparHTML(op.telefone || "-")}</td>
+      <td>${escaparHTML(String(op.entropia || "0"))} bits</td>
+      <td title="Senha protegida por SHA-256">${escaparHTML(hashCurto)}</td>
+      <td><a class="btn btn-whatsapp btn-pequeno" href="${linkWhats}" target="_blank" rel="noopener">💬 WhatsApp</a></td>
     `;
     tbody.appendChild(tr);
   });
 }
 
-async function cadastrarSenhaNaTabela() {
-  const usuario = document.getElementById("usuario-senha").value.trim() || "Usuário Se Liga";
+async function cadastrarOperadorComSHA256() {
+  const nome = document.getElementById("cad-nome").value.trim();
+  const cpf = document.getElementById("cad-cpf").value.trim();
+  const email = document.getElementById("cad-email").value.trim();
+  const telefone = document.getElementById("cad-telefone").value.trim();
   const senha = document.getElementById("campo-senha").value.trim();
+
+  if (!nome || !cpf || !email || !telefone) {
+    msg("status-senha", "⚠️ Preencha Nome, CPF, E-mail e Telefone (WhatsApp) antes de cadastrar.");
+    falar("Preencha nome, CPF, e-mail e telefone.");
+    return;
+  }
   if (senha.length < 4) {
     msg("status-senha", "⚠️ A senha deve ter pelo menos 4 caracteres.");
     falar("A senha deve ter pelo menos 4 caracteres.");
@@ -224,53 +378,65 @@ async function cadastrarSenhaNaTabela() {
   }
 
   const { H } = calcularEntropiaBits(senha);
-  const registro = { usuario, senha, entropia: H, origem: "Planilha / Local" };
+  const senhaHash = await gerarHashSHA256(senha);
+  const registro = { nome, cpf, email, telefone, entropia: H, senhaHash };
 
-  if (!senhasCadastradas.some(s => s.senha === senha)) {
-    senhasCadastradas.push(registro);
-    salvarLocal(STORAGE_KEYS.SENHAS, senhasCadastradas);
-    renderTabelaSenhas();
+  const idxExistente = operadoresCadastrados.findIndex(o => o.cpf === cpf || o.senhaHash === senhaHash);
+  if (idxExistente >= 0) {
+    operadoresCadastrados[idxExistente] = registro;
+  } else {
+    operadoresCadastrados.push(registro);
   }
 
-  await enviarParaPlanilha("cadastrarSenha", registro);
-  msg("status-senha", `✅ Senha cadastrada na tabela (Entropia: ${H} bits). Agora clique em "Verificar e Entrar".`);
-  falar("Senha cadastrada com sucesso.");
+  salvarLocal(STORAGE_KEYS.OPERADORES, operadoresCadastrados);
+  renderTabelaOperadores();
+  await enviarParaPlanilha("cadastrarOperador", registro);
+
+  msg("status-senha", `✅ Cadastro salvo com criptografia SHA-256 (${H} bits). Clique em "Verificar Hash e Entrar".`);
+  falar("Cadastro realizado com criptografia SHA-256.");
 }
 
-async function verificarELogar() {
+async function verificarELogarSHA256() {
   await sincronizarSenhas(true);
   const senhaDigitada = document.getElementById("campo-senha").value.trim();
   if (!senhaDigitada) {
-    msg("status-senha", "⚠️ Digite ou selecione uma senha cadastrada para verificar.");
+    msg("status-senha", "⚠️ Digite sua senha para verificar o hash SHA-256.");
     return;
   }
 
-  const encontrada = senhasCadastradas.find(item => String(item.senha).trim() === senhaDigitada);
-  if (!encontrada) {
+  const hashDigitado = await gerarHashSHA256(senhaDigitada);
+  const encontrado = operadoresCadastrados.find(op => String(op.senhaHash).trim() === hashDigitado);
+
+  if (!encontrado) {
     usuarioVerificado = null;
-    msg("status-senha", "❌ Acesso negado: esta senha NÃO está cadastrada na tabela. Cadastre-a primeiro.");
-    falar("Senha não encontrada na tabela. Cadastre a senha antes de entrar.");
+    msg("status-senha", "❌ Acesso negado: hash SHA-256 não encontrado na tabela. Cadastre-se primeiro.");
+    falar("Senha não encontrada. Cadastre seus dados antes de entrar.");
     return;
   }
 
-  usuarioVerificado = encontrada;
+  usuarioVerificado = encontrado;
+  document.getElementById("coleta-equipe").value = encontrado.nome;
+  document.getElementById("coleta-whatsapp").value = encontrado.telefone || "";
+  document.getElementById("bot-telefone").value = encontrado.telefone || "";
+  document.getElementById("temp-equipe").value = encontrado.nome;
+
   document.getElementById("aviso-login-coleta").innerText =
-    `✅ Acesso verificado como: ${encontrada.usuario} (Entropia: ${encontrada.entropia} bits).`;
-  msg("status-senha", `🔓 Senha verificada! Bem-vindo(a), ${encontrada.usuario}.`);
-  falar(`Senha verificada. Acesso liberado para ${encontrada.usuario}.`);
+    `✅ Operador verificado via SHA-256: ${encontrado.nome} | WhatsApp: ${encontrado.telefone}`;
+  msg("status-senha", `🔓 Hash SHA-256 verificado! Bem-vindo(a), ${encontrado.nome}.`);
+  falar(`Acesso liberado para ${encontrado.nome}.`);
   trocarAba("aba-coleta");
 }
 
 function exigirSenhaVerificada(campoStatusId) {
   if (!usuarioVerificado) {
-    msg(campoStatusId, "🔒 Verifique e faça login com uma senha cadastrada na Aba 1 antes de gravar.");
+    msg(campoStatusId, "🔒 Verifique sua senha (SHA-256) na Aba 1 antes de salvar.");
     falar("Verifique sua senha na primeira aba antes de salvar.");
     return false;
   }
   return true;
 }
 
-// ==================== ABA 2: COLETA, MAPA & BÚSSOLA ====================
+// ==================== ABA 2: COLETA, MAPA, TREPIDAÇÕES & BÚSSOLA ====================
 function normalizarNumero(v) {
   if (typeof v === "number") return v;
   if (typeof v === "string") return parseFloat(v.replace(",", ".").trim());
@@ -324,14 +490,15 @@ async function salvarColeta() {
   const kg = normalizarNumero(document.getElementById("coleta-kg").value) || 0;
   const lat = normalizarNumero(document.getElementById("coleta-lat").value);
   const lng = normalizarNumero(document.getElementById("coleta-lng").value);
-  const equipe = document.getElementById("coleta-equipe").value.trim() || usuarioVerificado.usuario;
+  const equipe = document.getElementById("coleta-equipe").value.trim() || usuarioVerificado.nome;
+  const telefone = document.getElementById("coleta-whatsapp").value.trim() || usuarioVerificado.telefone || "";
 
   if (!coordsValidas(lat, lng)) {
     msg("status-coleta", "⚠️ Latitude ou longitude inválida.");
     return;
   }
 
-  const novaColeta = { material, ponto, kg, lat, lng, equipe };
+  const novaColeta = { material, ponto, kg, lat, lng, equipe, telefone };
   pontosColeta.push(novaColeta);
   salvarLocal(STORAGE_KEYS.COLETAS, pontosColeta);
   renderTabelaColetas();
@@ -342,6 +509,23 @@ async function salvarColeta() {
   falar(`Coleta de ${material} salva.`);
 }
 
+function enviarRotaWhatsApp() {
+  const mat = document.getElementById("coleta-material").value;
+  const ponto = document.getElementById("coleta-ponto").value.trim() || "Ponto de Coleta";
+  const kg = document.getElementById("coleta-kg").value;
+  const lat = document.getElementById("coleta-lat").value;
+  const lng = document.getElementById("coleta-lng").value;
+  const tel = document.getElementById("coleta-whatsapp").value.trim();
+
+  const texto =
+    `♻️ *Coleta Se Liga PR*\n` +
+    `• Material: ${mat}\n` +
+    `• Ponto: ${ponto} (${kg} kg)\n` +
+    `• Localização: https://maps.google.com/?q=${lat},${lng}`;
+
+  window.open(formatarLinkWhatsApp(tel, texto), "_blank", "noopener");
+}
+
 function renderTabelaColetas() {
   const tbody = document.querySelector("#tabela-coletas tbody");
   tbody.innerHTML = "";
@@ -349,6 +533,9 @@ function renderTabelaColetas() {
     const lat = normalizarNumero(p.lat);
     const lng = normalizarNumero(p.lng);
     const dist = coordsValidas(lat, lng) ? Math.round(calcularDistanciaMetros(userLat, userLng, lat, lng)) + " m" : "--";
+    const msgW = `♻️ Coleta Se Liga PR: ${p.material} (${p.kg} kg) em ${p.ponto}. Mapa: https://maps.google.com/?q=${lat},${lng}`;
+    const linkW = formatarLinkWhatsApp(p.telefone, msgW);
+
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td>${escaparHTML(p.material || "Reciclável")}</td>
@@ -356,6 +543,7 @@ function renderTabelaColetas() {
       <td>${escaparHTML(String(p.kg || 0))}</td>
       <td>${dist}</td>
       <td>${escaparHTML(p.equipe || "-")}</td>
+      <td><a class="btn btn-whatsapp btn-pequeno" href="${linkW}" target="_blank" rel="noopener">💬 Enviar</a></td>
     `;
     tbody.appendChild(tr);
   });
@@ -373,6 +561,7 @@ function iniciarMapa() {
   }).addTo(map);
   camadaMarcadores = L.layerGroup().addTo(map);
   camadaTrechos = L.layerGroup().addTo(map);
+  camadaTrepidacoes = L.layerGroup().addTo(map);
   atualizarMapaEPontoProximo(true);
 }
 
@@ -385,6 +574,9 @@ function enquadrarMapa() {
     const lng = normalizarNumero(p.lng);
     if (coordsValidas(lat, lng)) coords.push([lat, lng]);
   });
+  trechosGravados.forEach(t => {
+    if (coordsValidas(t.lat, t.lng)) coords.push([t.lat, t.lng]);
+  });
   if (coords.length > 1) {
     map.fitBounds(coords, { padding: [35, 35], maxZoom: 16 });
   } else if (coords.length === 1) {
@@ -396,12 +588,21 @@ function atualizarMapaEPontoProximo(ajustarZoom = false) {
   if (!camadaMarcadores || !map) return;
   camadaMarcadores.clearLayers();
   camadaTrechos.clearLayers();
+  camadaTrepidacoes.clearLayers();
 
   if (coordsValidas(userLat, userLng)) {
     L.circleMarker([userLat, userLng], { color: "#00D4FF", radius: 10, fillOpacity: 1 })
       .addTo(camadaMarcadores)
       .bindPopup("📍 Você está aqui");
   }
+
+  // Renderizar trepidações, buracos e pisos táteis no mapa
+  const iconeTrepidacao = L.divIcon({
+    className: "pino-trepidacao-wrapper",
+    html: '<div class="pino-trepidacao-circulo"></div>',
+    iconSize: [24, 24],
+    iconAnchor: [12, 12]
+  });
 
   trechosGravados.forEach(t => {
     if (Array.isArray(t.coords) && t.coords.length >= 2) {
@@ -410,6 +611,14 @@ function atualizarMapaEPontoProximo(ajustarZoom = false) {
         weight: 4,
         dashArray: "8, 8"
       }).addTo(camadaTrechos).bindPopup(`🛤️ ${escaparHTML(t.label)}`);
+    }
+    const tLat = normalizarNumero(t.lat);
+    const tLng = normalizarNumero(t.lng);
+    if (coordsValidas(tLat, tLng)) {
+      const mTrep = L.marker([tLat, tLng], { icon: iconeTrepidacao, zIndexOffset: 400 }).addTo(camadaTrepidacoes);
+      const textoPopup = `⚠️ ${t.evento}: ${t.detalhe} (${t.hora})`;
+      mTrep.bindPopup(textoPopup);
+      mTrep.on("click", () => falar(textoPopup));
     }
   });
 
@@ -470,7 +679,16 @@ function ativarGPSBussola() {
 
       trechoAtual.push([userLat, userLng]);
       if (trechoAtual.length === 2) {
-        trechosGravados.push({ hora: new Date().toLocaleTimeString(), label: "Trajeto GPS", coords: [...trechoAtual] });
+        trechosGravados.unshift({
+          hora: new Date().toLocaleTimeString(),
+          evento: "Trajeto GPS",
+          detalhe: "Deslocamento monitorado",
+          lat: userLat,
+          lng: userLng,
+          coordsTexto: `${userLat.toFixed(5)}, ${userLng.toFixed(5)}`,
+          label: "Trajeto GPS",
+          coords: [...trechoAtual]
+        });
         salvarLocal(STORAGE_KEYS.TRECHOS, trechosGravados);
         renderTabelaEventosSolo();
         trechoAtual = [[userLat, userLng]];
@@ -514,6 +732,72 @@ function lerResumoColeta() {
   const ponto = document.getElementById("coleta-ponto").value || "Ponto";
   const kg = document.getElementById("coleta-kg").value;
   falar(`Material: ${mat}. Ponto: ${ponto}. Quantidade: ${kg} quilos.`);
+}
+
+// ==================== CHATBOT INTEGRADO AO SISTEMA & WHATSAPP ====================
+function usarComandoRapidoBot() {
+  const sel = document.getElementById("bot-comando-rapido");
+  if (sel.value) {
+    document.getElementById("chat-input").value = sel.options[sel.selectedIndex].text;
+    enviarMensagemChatbot();
+  }
+}
+
+function enviarMensagemChatbot() {
+  const input = document.getElementById("chat-input");
+  const pergunta = input.value.trim();
+  if (!pergunta) return;
+
+  adicionarBolhaChat("user", pergunta);
+  input.value = "";
+
+  const q = pergunta.toLowerCase();
+  let resposta = "";
+
+  if (q.includes("distancia") || q.includes("distância") || q.includes("proximo") || q.includes("próximo") || q.includes("coleta")) {
+    const alvo = document.getElementById("alvo-menor-distancia").innerText;
+    const dist = document.getElementById("detalhe-menor-distancia").innerText;
+    resposta = `🟢 O ponto de coleta de menor distância é: ${alvo}, localizado a ${dist} da sua posição atual.`;
+  } else if (q.includes("trepida") || q.includes("buraco") || q.includes("solo") || q.includes("piso")) {
+    const qtd = trechosGravados.length;
+    const ultimo = trechosGravados[0];
+    resposta = qtd > 0
+      ? `⚠️ Há ${qtd} registro(s) de solo/trepidação marcados no mapa. O mais recente foi "${ultimo.evento}: ${ultimo.detalhe}" nas coordenadas ${ultimo.coordsTexto}.`
+      : "✅ Nenhuma trepidação ou buraco crítico registrado no mapa até o momento.";
+  } else if (q.includes("temp") || q.includes("calor") || q.includes("agua") || q.includes("água")) {
+    const ult = registrosTemperatura[registrosTemperatura.length - 1];
+    resposta = ult
+      ? `🌡️ Última medição (${ult.equipe}): Caixa sem proteção = ${ult.caixaSem}°C | Caixa com proteção = ${ult.caixaCom}°C | Água aquecida = ${ult.aguaFim}°C.`
+      : "🌡️ Ainda não há medições de temperatura registradas.";
+  } else if (q.includes("energia") || q.includes("luz") || q.includes("economia") || q.includes("chuveiro")) {
+    const gasto = document.getElementById("total-mensal-rs").innerText;
+    const econ = document.getElementById("total-economia-rs").innerText;
+    resposta = `⚡ Gasto elétrico mensal estimado: ${gasto}. Com o sistema térmico solar, a economia estimada é de ${econ} por mês.`;
+  } else {
+    resposta = "🤖 Comandos disponíveis: pergunte sobre 'menor distância', 'trepidação no mapa', 'temperatura' ou 'economia de energia'.";
+  }
+
+  ultimaRespostaBot = resposta;
+  adicionarBolhaChat("bot", resposta);
+  falar(resposta.replace(/[🟢⚠️✅🌡️⚡🤖]/g, ""));
+}
+
+function adicionarBolhaChat(tipo, texto) {
+  const box = document.getElementById("chat-historico");
+  const div = document.createElement("div");
+  div.className = tipo === "user" ? "msg-user" : "msg-bot";
+  div.innerHTML = tipo === "user"
+    ? `<strong>👤 Você:</strong> ${escaparHTML(texto)}`
+    : `<strong>🤖 Assistente Se Liga:</strong> ${escaparHTML(texto)}`;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function enviarUltimaRespostaWhatsApp() {
+  const tel = document.getElementById("bot-telefone").value.trim() ||
+    document.getElementById("coleta-whatsapp").value.trim();
+  const msgTexto = `🤖 *Chatbot Se Liga PR*\n${ultimaRespostaBot}\n📍 Mapa: https://maps.google.com/?q=${userLat},${userLng}`;
+  window.open(formatarLinkWhatsApp(tel, msgTexto), "_blank", "noopener");
 }
 
 // ==================== CÂMERA IA / RA (SOLO, PISO TÁTIL, VIBRAÇÃO & OBJETOS) ====================
@@ -563,7 +847,7 @@ function processarQuadroCamera() {
   const cinzaAtual = new Float32Array(w * h);
 
   let somaR = 0, somaG = 0, somaB = 0;
-  let totalPixels = w * h;
+  const totalPixels = w * h;
   let variacaoMovimento = 0;
   let bordasVerticais = 0;
 
@@ -604,13 +888,12 @@ function processarQuadroCamera() {
 
   document.getElementById("status-objeto-ra").innerText = deteccaoCor;
 
-  // Detecta trepidação / instabilidade no solo
   if (diffMedio > 22) {
     document.getElementById("status-vibracao").innerText = "⚠️ TREPIDAÇÃO / DESNÍVEL NO SOLO!";
     document.getElementById("status-solo").innerText = "Possível buraco ou piso irregular";
     vibrar([150, 80, 150]);
     registrarEventoSolo("Trepidação / Solo", `Variação ${diffMedio.toFixed(1)} — ${deteccaoCor}`, true);
-    alertarVozRA(`Atenção: trepidação ou irregularidade no solo. ${deteccaoCor}.`);
+    alertarVozRA(`Atenção: trepidação ou irregularidade no solo gravada no mapa. ${deteccaoCor}.`);
   } else {
     document.getElementById("status-vibracao").innerText = "Estável";
     document.getElementById("status-solo").innerText = bordasVerticais > 380 ? "Linha / Piso tátil visível" : "Solo regular";
@@ -629,32 +912,42 @@ function alertarVozRA(mensagem) {
   }
 }
 
+function simularTrepidacaoNoMapa() {
+  vibrar([180, 80, 180]);
+  registrarEventoSolo("Trepidação / Buraco", "Alerta de desnível marcado no mapa para PcD e coletores", true);
+  falar("Alerta de trepidação marcado no mapa.");
+}
+
 function registrarTrechoSoloManual() {
-  registrarEventoSolo("Piso Tátil / Rota", "Trecho registrado manualmente para PcD e coletores", true);
-  falar("Trecho de caminho ou piso tátil gravado no mapa.");
+  registrarEventoSolo("Piso Tátil / Rota", "Trecho de calçada tátil gravado no mapa", true);
+  falar("Trecho de piso tátil gravado no mapa.");
 }
 
 function registrarEventoSolo(evento, detalhe, gravarLinhaMapa = false) {
   const coordsTexto = `${userLat.toFixed(5)}, ${userLng.toFixed(5)}`;
-  trechosGravados.unshift({
+  const novoEv = {
     hora: new Date().toLocaleTimeString(),
     evento,
     detalhe,
+    lat: userLat,
+    lng: userLng,
     coordsTexto,
     label: `${evento}: ${detalhe}`,
     coords: gravarLinhaMapa ? [[userLat, userLng], [userLat - 0.00015, userLng + 0.00015]] : []
-  });
-  trechosGravados = trechosGravados.slice(0, 40);
+  };
+  trechosGravados.unshift(novoEv);
+  trechosGravados = trechosGravados.slice(0, 50);
   salvarLocal(STORAGE_KEYS.TRECHOS, trechosGravados);
   renderTabelaEventosSolo();
   atualizarMapaEPontoProximo(false);
+  enviarParaPlanilha("salvarTrepidacao", novoEv);
 }
 
 function renderTabelaEventosSolo() {
   document.getElementById("total-trechos").innerText = String(trechosGravados.length);
   const tbody = document.querySelector("#tabela-eventos-solo tbody");
   tbody.innerHTML = "";
-  trechosGravados.slice(0, 10).forEach(ev => {
+  trechosGravados.slice(0, 12).forEach(ev => {
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td>${escaparHTML(ev.hora || "--")}</td>
@@ -702,7 +995,7 @@ async function salvarTemperatura() {
   if (!exigirSenhaVerificada("status-temp")) return;
 
   const registro = {
-    equipe: document.getElementById("temp-equipe").value.trim() || usuarioVerificado.usuario,
+    equipe: document.getElementById("temp-equipe").value.trim() || usuarioVerificado.nome,
     caixaSem: normalizarNumero(document.getElementById("temp-caixa-sem").value) || 0,
     caixaCom: normalizarNumero(document.getElementById("temp-caixa-com").value) || 0,
     aguaIni: normalizarNumero(document.getElementById("temp-agua-inicial").value) || 0,
@@ -747,7 +1040,6 @@ function lerResumoTemperatura() {
 }
 
 async function buscarTarifaAutomatica() {
-  // Busca tarifa configurada na planilha se disponível; caso contrário mantém/atualiza referência local
   await sincronizarTudoDaPlanilha(true);
   const tarifa = normalizarNumero(document.getElementById("tarifa-kwh").value) || 0.85;
   recalcularEnergiaETabela();
@@ -781,12 +1073,12 @@ function recalcularEnergiaETabela() {
   let somaEconomiaRs = 0;
 
   aparelhosEnergia.forEach(ap => {
-    const horasTotaisDia = ((ap.potenciaW / 1000) * ((ap.pessoas * ap.minutosDia) / 60));
-    const mensalKwh = horasTotaisDia * 30;
+    const diarioKwh = (ap.potenciaW / 1000) * ((ap.pessoas * ap.minutosDia) / 60);
+    const mensalKwh = diarioKwh * 30;
     const gastoMensalRs = mensalKwh * tarifa;
     const economiaSolarRs = gastoMensalRs * (percEconomia / 100);
 
-    somaDiarioKwh += horasTotaisDia;
+    somaDiarioKwh += diarioKwh;
     somaMensalKwh += mensalKwh;
     somaGastoRs += gastoMensalRs;
     somaEconomiaRs += economiaSolarRs;
@@ -797,7 +1089,7 @@ function recalcularEnergiaETabela() {
       <td>${ap.potenciaW} W</td>
       <td>${ap.pessoas}</td>
       <td>${ap.minutosDia} min</td>
-      <td>${horasTotaisDia.toFixed(2)} kWh</td>
+      <td>${diarioKwh.toFixed(2)} kWh</td>
       <td>${mensalKwh.toFixed(1)} kWh</td>
       <td>R$ ${gastoMensalRs.toFixed(2)}</td>
       <td>R$ ${economiaSolarRs.toFixed(2)}</td>
@@ -828,7 +1120,6 @@ function desenharGraficoEnergia(gastoTotal = 0, economiaTotal = 0) {
   const baseY = h - 55;
   const maxBarH = h - 105;
 
-  // Linha base
   ctx.strokeStyle = "#888888";
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -922,16 +1213,20 @@ async function enviarParaPlanilha(action, payload) {
 async function sincronizarSenhas(silencioso = false) {
   if (!URL_PLANILHA_API.startsWith("http")) return;
   try {
-    const res = await fetch(`${URL_PLANILHA_API}?tipo=senhas`);
+    const res = await fetch(`${URL_PLANILHA_API}?tipo=operadores`);
     const data = await res.json();
-    if (Array.isArray(data.senhas) && data.senhas.length > 0) {
-      senhasCadastradas = data.senhas;
-      salvarLocal(STORAGE_KEYS.SENHAS, senhasCadastradas);
-      renderTabelaSenhas();
-      if (!silencioso) msg("status-senha", "✅ Lista de senhas sincronizada da planilha.");
+    if (Array.isArray(data.operadores) && data.operadores.length > 0) {
+      data.operadores.forEach(op => {
+        if (op.senhaHash && !operadoresCadastrados.some(x => x.senhaHash === op.senhaHash)) {
+          operadoresCadastrados.push(op);
+        }
+      });
+      salvarLocal(STORAGE_KEYS.OPERADORES, operadoresCadastrados);
+      renderTabelaOperadores();
+      if (!silencioso) msg("status-senha", "✅ Operadores sincronizados da planilha.");
     }
   } catch (e) {
-    // Mantém senhas locais caso a planilha ainda não tenha aba "Senhas"
+    // Mantém dados locais
   }
 }
 
@@ -940,10 +1235,14 @@ async function sincronizarTudoDaPlanilha(atualizarTarifa = false) {
   try {
     const res = await fetch(`${URL_PLANILHA_API}?tipo=tudo`);
     const data = await res.json();
-    if (Array.isArray(data.senhas) && data.senhas.length > 0) {
-      senhasCadastradas = data.senhas;
-      salvarLocal(STORAGE_KEYS.SENHAS, senhasCadastradas);
-      renderTabelaSenhas();
+    if (Array.isArray(data.operadores) && data.operadores.length > 0) {
+      data.operadores.forEach(op => {
+        if (op.senhaHash && !operadoresCadastrados.some(x => x.senhaHash === op.senhaHash)) {
+          operadoresCadastrados.push(op);
+        }
+      });
+      salvarLocal(STORAGE_KEYS.OPERADORES, operadoresCadastrados);
+      renderTabelaOperadores();
     }
     if (Array.isArray(data.coletas) && data.coletas.length > 0) {
       pontosColeta = data.coletas;
@@ -964,7 +1263,7 @@ async function sincronizarTudoDaPlanilha(atualizarTarifa = false) {
       document.getElementById("tarifa-kwh").value = data.tarifaKwh;
     }
   } catch (e) {
-    // Modo offline/local ativo
+    // Modo local ativo
   }
 }
 

@@ -1,3 +1,5 @@
+@charset "UTF-8";
+
 :root {
   --bg: #000000;
   --card: #141414;
@@ -6,6 +8,7 @@
   --verde: #00FF88;
   --limao: #CCFF00;
   --ciano: #00D4FF;
+  --whatsapp: #25D366;
   --borda: #FFFF00;
   --fonte: 19px;
 }
@@ -18,6 +21,7 @@ body.tema-branco-preto {
   --verde: #006622;
   --limao: #007700;
   --ciano: #0055AA;
+  --whatsapp: #128C7E;
   --borda: #111111;
 }
 
@@ -29,6 +33,7 @@ body.tema-ciano-escuro {
   --verde: #00FFAA;
   --limao: #A6FF00;
   --ciano: #70F3FF;
+  --whatsapp: #25D366;
   --borda: #00E5FF;
 }
 
@@ -87,7 +92,7 @@ h1, h2, h3 {
 
 .tabs {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   gap: 8px;
   margin-bottom: 16px;
 }
@@ -128,11 +133,17 @@ h1, h2, h3 {
   cursor: pointer;
 }
 
+.btn-pequeno {
+  padding: 6px 10px;
+  font-size: 0.82em;
+}
+
 .btn-verde { background: var(--verde); color: #000; }
 .btn-voz { background: var(--ciano); color: #000; }
 .btn-arduino { background: #FF9900; color: #000; }
 .btn-alerta { background: #FFD000; color: #000; }
 .btn-perigo { background: #FF4444; color: #FFF; }
+.btn-whatsapp { background: var(--whatsapp); color: #000; }
 
 input, select {
   width: 100%;
@@ -176,6 +187,7 @@ input, select {
   border-radius: 8px;
   padding: 12px;
   margin: 10px 0;
+  word-break: break-word;
 }
 
 .nota-bloqueio {
@@ -198,7 +210,7 @@ input, select {
 }
 
 /* Pino verde-limão: indica o ponto de coleta de MENOR distância */
-.pino-proximo-wrapper {
+.pino-proximo-wrapper, .pino-trepidacao-wrapper {
   background: transparent !important;
   border: none !important;
 }
@@ -211,6 +223,16 @@ input, select {
   border-radius: 50%;
   box-shadow: 0 0 14px #CCFF00;
   animation: pulso-limao 1s infinite alternate;
+}
+
+/* Pino laranja/vermelho: indica trepidação ou buraco detectado no mapa */
+.pino-trepidacao-circulo {
+  width: 20px;
+  height: 20px;
+  background-color: #FF5500;
+  border: 3px solid #FFFF00;
+  border-radius: 50%;
+  box-shadow: 0 0 10px #FF5500;
 }
 
 @keyframes pulso-limao {
@@ -244,11 +266,37 @@ input, select {
 .c-oeste { left: 4px; top: 50%; transform: translateY(-50%); }
 
 #map {
-  height: 330px;
+  height: 350px;
   width: 100%;
   border-radius: 8px;
   overflow: hidden;
   z-index: 1;
+}
+
+.chat-box {
+  background: var(--bg);
+  border: 2px solid var(--whatsapp);
+  border-radius: 10px;
+  padding: 12px;
+  max-height: 220px;
+  overflow-y: auto;
+  margin-bottom: 10px;
+}
+
+.msg-bot, .msg-user {
+  padding: 8px 10px;
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+
+.msg-bot {
+  background: rgba(37, 211, 102, 0.16);
+  border-left: 4px solid var(--whatsapp);
+}
+
+.msg-user {
+  background: rgba(0, 212, 255, 0.14);
+  border-left: 4px solid var(--ciano);
 }
 
 .camera-box {
@@ -287,7 +335,7 @@ input, select {
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.9em;
+  font-size: 0.88em;
 }
 
 th, td {

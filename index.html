@@ -2,8 +2,9 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Se Liga PR — Casa Sustentável, Coleta, IA/RA e Energia</title>
+  <title>Se Liga PR — Casa Sustentável, Coleta, IA/RA, WhatsApp e Energia</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -12,67 +13,87 @@
   <!-- Barra Superior de Acessibilidade & Perfil Local -->
   <header class="topbar card">
     <div>
-      <strong>♿ Acessibilidade & Perfil Local:</strong>
+      <strong>♿ Acessibilidade &amp; Perfil Local:</strong>
       <span id="status-perfil-local" class="badge">Perfil salvo no aparelho</span>
     </div>
     <div class="acoes-topo">
-      <button class="btn" onclick="alterarFonte(2)" aria-label="Aumentar letra">A+</button>
-      <button class="btn" onclick="alterarFonte(-2)" aria-label="Diminuir letra">A-</button>
+      <button type="button" class="btn" onclick="alterarFonte(2)" aria-label="Aumentar letra">A+</button>
+      <button type="button" class="btn" onclick="alterarFonte(-2)" aria-label="Diminuir letra">A-</button>
       <select id="seletor-tema" onchange="aplicarPerfilVisual()" aria-label="Escolher perfil de cores">
         <option value="tema-alto-contraste">Preto + Amarelo / Verde-Limão</option>
         <option value="tema-branco-preto">Fundo Claro + Alto Contraste</option>
         <option value="tema-ciano-escuro">Azul Escuro + Ciano / Branco</option>
       </select>
-      <button class="btn btn-voz" onclick="falar('Painel Se Liga. Use as 4 abas para senha, coleta e câmera, temperatura e energia, ou fórmulas e ajuda.')">🔊 Ajuda</button>
+      <button type="button" class="btn btn-voz" onclick="falar('Painel Se Liga. Use as 4 abas para cadastro e senha com SHA-256, coleta e mapa com WhatsApp, temperatura e energia, ou fórmulas e ajuda.')">🔊 Ouvir Ajuda</button>
     </div>
   </header>
 
   <!-- Navegação das 4 Abas -->
   <nav class="tabs" role="tablist" aria-label="Abas principais">
-    <button class="tab-btn active" data-tab="aba-senha" onclick="trocarAba('aba-senha')">1. 🔐 Senha & Entropia</button>
-    <button class="tab-btn" data-tab="aba-coleta" onclick="trocarAba('aba-coleta')">2. ♻️ Coleta, Mapa & IA/RA</button>
-    <button class="tab-btn" data-tab="aba-temp-energia" onclick="trocarAba('aba-temp-energia')">3. 🌡️ Temperatura & Energia</button>
-    <button class="tab-btn" data-tab="aba-ajuda" onclick="trocarAba('aba-ajuda')">4. 📘 Ajuda, Fórmulas & Objetos</button>
+    <button type="button" class="tab-btn active" data-tab="aba-senha" onclick="trocarAba('aba-senha')">1. 🔐 Cadastro, Senha &amp; SHA-256</button>
+    <button type="button" class="tab-btn" data-tab="aba-coleta" onclick="trocarAba('aba-coleta')">2. ♻️ Coleta, Mapa, IA/RA &amp; WhatsApp</button>
+    <button type="button" class="tab-btn" data-tab="aba-temp-energia" onclick="trocarAba('aba-temp-energia')">3. 🌡️ Temperatura &amp; Energia</button>
+    <button type="button" class="tab-btn" data-tab="aba-ajuda" onclick="trocarAba('aba-ajuda')">4. 📘 Ajuda, Fórmulas &amp; Objetos</button>
   </nav>
 
-  <!-- ==================== ABA 1: SENHA & ENTROPIA ==================== -->
+  <!-- ==================== ABA 1: CADASTRO, SENHA & SHA-256 ==================== -->
   <section id="aba-senha" class="tab-panel active">
     <div class="card">
-      <h1>🔐 Cadastro e Verificação de Senha (Entropia)</h1>
+      <h1>🔐 Cadastro de Operador, Senha &amp; Criptografia SHA-256</h1>
       <p class="resumo-box">
-        <strong>O que é Entropia de Senha?</strong> Mede a imprevisibilidade da senha em <strong>bits</strong>.
-        Fórmulas: Combinações $C = N^L$ e Entropia $H = L \cdot \log_2(C)$, onde $L$ é o tamanho da senha e $C$ é o conjunto de caracteres possíveis.
-        <strong>Atenção:</strong> O acesso ao painel só é liberado se a senha estiver cadastrada na tabela/planilha.
+        <strong>Segurança e Entropia:</strong> A força da senha é medida em <strong>bits</strong> pela fórmula
+        <strong>H = L &times; log2(C)</strong>, onde <strong>L</strong> é o tamanho e <strong>C</strong> é o conjunto de caracteres.
+        Antes de salvar ou comparar na tabela/planilha, a senha passa pelo algoritmo criptográfico <strong>SHA-256</strong> (hash irreversível de 64 caracteres hexadecimais), garantindo que a senha original nunca fique exposta.
       </p>
 
-      <label for="usuario-senha">Identificação / Apelido do Usuário ou Equipe:</label>
-      <input type="text" id="usuario-senha" placeholder="Ex: Monitor Ana / Equipe 2A" />
+      <div class="grid-2">
+        <div>
+          <label for="cad-nome">Nome Completo:</label>
+          <input type="text" id="cad-nome" placeholder="Ex: Maria da Silva" />
+        </div>
+        <div>
+          <label for="cad-cpf">CPF (somente números ou formatado):</label>
+          <input type="text" id="cad-cpf" maxlength="14" placeholder="000.000.000-00" oninput="mascaraCPF(this)" />
+        </div>
+        <div>
+          <label for="cad-email">E-mail:</label>
+          <input type="email" id="cad-email" placeholder="exemplo@escola.pr.gov.br" />
+        </div>
+        <div>
+          <label for="cad-telefone">Telefone / WhatsApp (DDD + Número):</label>
+          <input type="tel" id="cad-telefone" maxlength="15" placeholder="(41) 99999-9999" oninput="mascaraTelefone(this)" />
+        </div>
+      </div>
 
-      <label for="campo-senha">Senha (clique no teclado ou digite):</label>
+      <label for="campo-senha">Senha de Acesso (clique no teclado inclusivo ou digite):</label>
       <input type="password" id="campo-senha" placeholder="Digite ou use os botões abaixo" oninput="atualizarEntropiaUI()" />
 
-      <div id="info-entropia" class="destaque-info">Comprimento (L): 0 | Conjunto (C): 10 | Entropia (H): 0.0 bits</div>
+      <div id="info-entropia" class="destaque-info">Comprimento (L): 0 | Conjunto (C): 10 | Entropia (H): 0.0 bits | Hash SHA-256: aguardando...</div>
       <div class="keypad" id="teclado-senha"></div>
 
       <div class="linha-botoes">
-        <button class="btn btn-perigo" onclick="limparSenha()">🧹 Limpar</button>
-        <button class="btn btn-alerta" onclick="cadastrarSenhaNaTabela()">➕ Cadastrar Senha na Tabela</button>
-        <button class="btn btn-verde" onclick="verificarELogar()">✅ Verificar e Entrar</button>
-        <button class="btn" onclick="sincronizarSenhas()">🔄 Atualizar Lista da Planilha</button>
+        <button type="button" class="btn btn-perigo" onclick="limparSenha()">🧹 Limpar Senha</button>
+        <button type="button" class="btn btn-alerta" onclick="cadastrarOperadorComSHA256()">➕ Cadastrar na Tabela (SHA-256)</button>
+        <button type="button" class="btn btn-verde" onclick="verificarELogarSHA256()">✅ Verificar Hash e Entrar</button>
+        <button type="button" class="btn" onclick="sincronizarSenhas()">🔄 Sincronizar Planilha</button>
       </div>
       <p id="status-senha" class="status-msg"></p>
     </div>
 
     <div class="card">
-      <h2>📋 Tabela de Senhas Cadastradas (Verificação)</h2>
+      <h2>📋 Operadores Cadastrados (Senhas Ocultas por Hash SHA-256)</h2>
+      <p>Por segurança, as senhas padrão e cadastradas <strong>não são exibidas</strong> na tela; apenas o hash SHA-256 resumido e os dados de contato para integração com WhatsApp.</p>
       <div class="tabela-responsiva">
         <table id="tabela-senhas">
           <thead>
             <tr>
-              <th>Usuário / Equipe</th>
-              <th>Senha</th>
-              <th>Entropia (bits)</th>
-              <th>Origem</th>
+              <th>Nome</th>
+              <th>CPF</th>
+              <th>E-mail</th>
+              <th>WhatsApp</th>
+              <th>Entropia</th>
+              <th>Hash SHA-256 (Protegido)</th>
+              <th>Ação Rápida</th>
             </tr>
           </thead>
           <tbody></tbody>
@@ -81,17 +102,17 @@
     </div>
   </section>
 
-  <!-- ==================== ABA 2: COLETA, MAPA & IA/RA ==================== -->
+  <!-- ==================== ABA 2: COLETA, MAPA, IA/RA & WHATSAPP ==================== -->
   <section id="aba-coleta" class="tab-panel">
     <div class="card">
       <h2>♻️ Registro de Coleta de Materiais (Tabela Separada de Temperatura)</h2>
       <p class="nota-bloqueio" id="aviso-login-coleta">
-        🔒 Dica: Você pode testar visualmente, mas para gravar oficialmente na tabela/planilha, cadastre e verifique sua senha na <strong>Aba 1</strong>.
+        🔒 Dica: Faça a verificação da sua senha na <strong>Aba 1</strong> para habilitar a gravação oficial na tabela/planilha.
       </p>
 
       <div class="grid-2">
         <div>
-          <label for="coleta-equipe">Equipe / Coletor:</label>
+          <label for="coleta-equipe">Operador / Coletor Responsável:</label>
           <input type="text" id="coleta-equipe" placeholder="Ex: Equipe Logística 1B" />
         </div>
         <div>
@@ -121,31 +142,40 @@
           <label for="coleta-lng">Longitude:</label>
           <input type="number" step="any" id="coleta-lng" value="-49.4050" />
         </div>
+        <div>
+          <label for="coleta-whatsapp">WhatsApp de Contato do Ponto (DDD + Número):</label>
+          <input type="tel" id="coleta-whatsapp" maxlength="15" placeholder="(41) 99999-9999" oninput="mascaraTelefone(this)" />
+        </div>
       </div>
 
       <div class="linha-botoes">
-        <button class="btn" onclick="capturarGPSColeta()">📍 Pegar GPS Atual</button>
-        <button class="btn btn-verde" onclick="salvarColeta()">💾 Salvar Coleta na Tabela</button>
-        <button class="btn btn-voz" onclick="lerResumoColeta()">🔊 Ouvir Coleta</button>
+        <button type="button" class="btn" onclick="capturarGPSColeta()">📍 Pegar GPS Atual</button>
+        <button type="button" class="btn btn-verde" onclick="salvarColeta()">💾 Salvar Coleta na Tabela</button>
+        <button type="button" class="btn btn-voz" onclick="lerResumoColeta()">🔊 Ouvir Coleta</button>
+        <button type="button" class="btn btn-whatsapp" onclick="enviarRotaWhatsApp()">💬 Enviar Rota no WhatsApp</button>
       </div>
       <p id="status-coleta" class="status-msg"></p>
     </div>
 
-    <!-- Mapa + Bússola + Menor Distância (Pino Verde-Limão) -->
+    <!-- Mapa + Bússola + Menor Distância + Trepidações -->
     <div class="card">
-      <h2>🧭 Mapa, Bússola & Menor Distância (Pino Verde-Limão)</h2>
-      <p>O marcador <strong>verde-limão pulsante</strong> mostra o ponto de coleta de <strong>MENOR distância</strong>. Linhas tracejadas em ciano mostram caminhos/pisos táteis registrados.</p>
+      <h2>🧭 Mapa, Bússola, Menor Distância &amp; Alertas de Trepidação</h2>
+      <p>
+        🟢 <strong>Pino Verde-Limão Pulsante:</strong> Ponto de coleta de <strong>MENOR distância</strong>.<br />
+        🟠 <strong>Pinos Laranja / Vermelho no Mapa:</strong> Locais exatos onde a câmera/sensor detectou <strong>trepidação, buraco ou desnível</strong>.<br />
+        🔵 <strong>Linha Tracejada Ciano:</strong> Caminho percorrido e piso tátil registrado para PcD.
+      </p>
 
       <div class="linha-botoes">
-        <button class="btn btn-verde" onclick="ativarGPSBussola()">🚶 Ativar GPS & Bússola</button>
-        <button class="btn" onclick="enquadrarMapa()">🗺️ Enquadrar Pontos</button>
-        <button class="btn btn-voz" onclick="lerDirecaoMaisProxima()">🔊 Ouvir Menor Distância</button>
+        <button type="button" class="btn btn-verde" onclick="ativarGPSBussola()">🚶 Ativar GPS em Movimento &amp; Bússola</button>
+        <button type="button" class="btn" onclick="enquadrarMapa()">🗺️ Enquadrar Todos os Pontos</button>
+        <button type="button" class="btn btn-voz" onclick="lerDirecaoMaisProxima()">🔊 Ouvir Menor Distância</button>
       </div>
 
       <div class="painel-navegacao">
         <div>🧭 <strong>Bússola:</strong> <span id="bussola-info">Aguardando sensor de orientação...</span></div>
         <div>🟢 <strong>Menor Distância (Verde-Limão):</strong> <span id="alvo-menor-distancia">Calculando...</span></div>
-        <div>📏 <strong>Distância & Direção:</strong> <span id="detalhe-menor-distancia">--</span> | 🏃 <strong>Velocidade:</strong> <span id="velocidade-gps">0.0 km/h</span></div>
+        <div>📏 <strong>Distância &amp; Direção:</strong> <span id="detalhe-menor-distancia">--</span> | 🏃 <strong>Velocidade:</strong> <span id="velocidade-gps">0.0 km/h</span></div>
       </div>
 
       <div class="mapa-wrapper">
@@ -165,7 +195,8 @@
               <th>Ponto</th>
               <th>Peso (kg)</th>
               <th>Distância</th>
-              <th>Equipe</th>
+              <th>Operador</th>
+              <th>WhatsApp</th>
             </tr>
           </thead>
           <tbody></tbody>
@@ -173,17 +204,54 @@
       </div>
     </div>
 
+    <!-- Chatbot Integrado ao WhatsApp + Sistema -->
+    <div class="card">
+      <h2>🤖 Chatbot Integrado (Sistema &amp; WhatsApp Online)</h2>
+      <p>
+        Interaja com o assistente inteligente do sistema para consultar pontos próximos, trepidações no mapa, temperaturas ou economia de energia, e dispare a resposta direto para o <strong>WhatsApp</strong> do coletor ou da equipe.
+      </p>
+
+      <div class="grid-2">
+        <div>
+          <label for="bot-telefone">Número WhatsApp Destino (com DDD):</label>
+          <input type="tel" id="bot-telefone" maxlength="15" placeholder="(41) 99999-9999" oninput="mascaraTelefone(this)" />
+        </div>
+        <div>
+          <label for="bot-comando-rapido">Atalho de Consulta Rápida:</label>
+          <select id="bot-comando-rapido" onchange="usarComandoRapidoBot()">
+            <option value="">-- Escolha uma pergunta pronta --</option>
+            <option value="menor distancia">Qual o ponto de coleta de menor distância?</option>
+            <option value="trepidacao">Onde há alertas de trepidação e buracos no mapa?</option>
+            <option value="temperatura">Qual o resumo das temperaturas da casa e água?</option>
+            <option value="energia">Quanto estamos economizando de energia solar?</option>
+            <option value="ajuda">Quais comandos o chatbot entende?</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="chat-historico" class="chat-box" aria-live="polite">
+        <div class="msg-bot"><strong>🤖 Assistente Se Liga:</strong> Olá! Pergunte sobre <em>menor distância</em>, <em>trepidação</em>, <em>temperatura</em> ou <em>energia</em>, ou envie a resposta pelo WhatsApp.</div>
+      </div>
+
+      <div class="linha-botoes">
+        <input type="text" id="chat-input" placeholder="Digite sua pergunta para o chatbot..." onkeydown="if(event.key==='Enter') enviarMensagemChatbot()" />
+        <button type="button" class="btn btn-verde" onclick="enviarMensagemChatbot()">Enviar</button>
+        <button type="button" class="btn btn-whatsapp" onclick="enviarUltimaRespostaWhatsApp()">📲 Enviar no WhatsApp</button>
+      </div>
+    </div>
+
     <!-- Câmera IA / RA: Solo, Trepidação, Piso Tátil & Reconhecimento Visual -->
     <div class="card">
-      <h2>📷 Câmera IA / Realidade Aumentada (Solo, Piso Tátil, Vibração & Objetos)</h2>
+      <h2>📷 Câmera IA / Realidade Aumentada (Solo, Piso Tátil, Vibração &amp; Objetos)</h2>
       <p>
-        Analisa o solo pela câmera para alertar sobre <strong>buracos/desníveis</strong> e <strong>pisos táteis (linhas direcionais)</strong> para PcD, grava automaticamente o trajeto quando há <strong>trepidação/vibração</strong> ou alerta, e identifica cores/objetos na câmera (como <strong>sinaleiro vermelho, amarelo ou verde</strong>, <strong>carro</strong> ou <strong>porta</strong>).
+        Analisa o solo pela câmera para alertar sobre <strong>buracos/desníveis</strong> e <strong>pisos táteis</strong> para PcD, grava automaticamente o local exato com marcador laranja no mapa quando há <strong>trepidação/vibração</strong> e identifica sinais/objetos (como <strong>sinaleiro vermelho, amarelo ou verde</strong>, <strong>carro</strong> ou <strong>porta</strong>).
       </p>
 
       <div class="linha-botoes">
-        <button class="btn btn-arduino" onclick="iniciarCameraIARA()">📸 Ligar Câmera IA/RA</button>
-        <button class="btn btn-perigo" onclick="pararCameraIARA()">⏹️ Desligar Câmera</button>
-        <button class="btn btn-verde" onclick="registrarTrechoSoloManual()">🛤️ Gravar Trecho no Mapa</button>
+        <button type="button" class="btn btn-arduino" onclick="iniciarCameraIARA()">📸 Ligar Câmera IA/RA</button>
+        <button type="button" class="btn btn-perigo" onclick="pararCameraIARA()">⏹️ Desligar Câmera</button>
+        <button type="button" class="btn btn-alerta" onclick="simularTrepidacaoNoMapa()">⚠️ Registrar Trepidação Aqui (Teste Mapa)</button>
+        <button type="button" class="btn btn-verde" onclick="registrarTrechoSoloManual()">🛤️ Gravar Piso Tátil no Mapa</button>
       </div>
 
       <div class="grid-2">
@@ -196,21 +264,21 @@
         <div class="painel-ia">
           <div>🕳️ <strong>Análise do Solo / Piso Tátil:</strong> <span id="status-solo">Inativo</span></div>
           <div>📳 <strong>Trepidação / Vibração:</strong> <span id="status-vibracao">Estável</span></div>
-          <div>🚦 <strong>Visão / RA (Sinaleiro & Objetos):</strong> <span id="status-objeto-ra">Nenhum objeto analisado</span></div>
-          <div>🛤️ <strong>Trechos Gravados no Mapa:</strong> <span id="total-trechos">0</span></div>
+          <div>🚦 <strong>Visão / RA (Sinaleiro &amp; Objetos):</strong> <span id="status-objeto-ra">Nenhum objeto analisado</span></div>
+          <div>📍 <strong>Trepidações / Trechos no Mapa:</strong> <span id="total-trechos">0</span></div>
           <p id="alerta-acessibilidade-ra" class="destaque-info">Sem alertas no momento.</p>
         </div>
       </div>
 
-      <h3>📋 Registro Automático de Solo / Trepidação / Piso Tátil</h3>
+      <h3>📋 Registro Automático de Trepidações, Buracos &amp; Piso Tátil (Exibidos no Mapa)</h3>
       <div class="tabela-responsiva">
         <table id="tabela-eventos-solo">
           <thead>
             <tr>
               <th>Hora</th>
-              <th>Evento</th>
+              <th>Tipo no Mapa</th>
               <th>Detalhe</th>
-              <th>Coordenadas</th>
+              <th>Coordenadas (Lat, Lng)</th>
             </tr>
           </thead>
           <tbody></tbody>
@@ -221,9 +289,8 @@
 
   <!-- ==================== ABA 3: TEMPERATURA & ENERGIA ==================== -->
   <section id="aba-temp-energia" class="tab-panel">
-    <!-- Bloco 3A: Tabela Separada de Temperaturas (2 Caixas + Água) -->
     <div class="card">
-      <h2>🌡️ Tabela de Temperaturas (2 Caixas da Maquete & Água)</h2>
+      <h2>🌡️ Tabela de Temperaturas (2 Caixas da Maquete &amp; Água)</h2>
       <p>
         Registre separadamente a <strong>Caixa A (Sem proteção)</strong>, a <strong>Caixa B (Com proteção: caixa de leite aberta + alumínio entre forro e telha)</strong> e a <strong>Temperatura da Água</strong> (aquecimento solar PET / mangueira preta / termossifão).
       </p>
@@ -234,19 +301,19 @@
           <input type="text" id="temp-equipe" placeholder="Ex: Equipe Física 2A" />
         </div>
         <div>
-          <label for="temp-caixa-sem">Caixa A — Sem Proteção (°C):</label>
+          <label for="temp-caixa-sem">Caixa A — Sem Proteção (&deg;C):</label>
           <input type="number" step="0.1" id="temp-caixa-sem" value="34.0" />
         </div>
         <div>
-          <label for="temp-caixa-com">Caixa B — Com Proteção (Alumínio / Leite) (°C):</label>
+          <label for="temp-caixa-com">Caixa B — Com Proteção (Alumínio / Leite) (&deg;C):</label>
           <input type="number" step="0.1" id="temp-caixa-com" value="27.5" />
         </div>
         <div>
-          <label for="temp-agua-inicial">Água — Temperatura Inicial (°C):</label>
+          <label for="temp-agua-inicial">Água — Temperatura Inicial (&deg;C):</label>
           <input type="number" step="0.1" id="temp-agua-inicial" value="21.0" />
         </div>
         <div>
-          <label for="temp-agua-final">Água — Temperatura Final / Aquecida (°C):</label>
+          <label for="temp-agua-final">Água — Temperatura Final / Aquecida (&deg;C):</label>
           <input type="number" step="0.1" id="temp-agua-final" value="43.0" />
         </div>
         <div>
@@ -256,9 +323,9 @@
       </div>
 
       <div class="linha-botoes">
-        <button class="btn btn-arduino" onclick="conectarArduinoSerial()">🔌 Ler Temperatura via Arduino USB</button>
-        <button class="btn btn-verde" onclick="salvarTemperatura()">🌡️ Salvar Temperaturas na Tabela</button>
-        <button class="btn btn-voz" onclick="lerResumoTemperatura()">🔊 Ouvir Temperaturas</button>
+        <button type="button" class="btn btn-arduino" onclick="conectarArduinoSerial()">🔌 Ler Temperatura via Arduino USB</button>
+        <button type="button" class="btn btn-verde" onclick="salvarTemperatura()">🌡️ Salvar Temperaturas na Tabela</button>
+        <button type="button" class="btn btn-voz" onclick="lerResumoTemperatura()">🔊 Ouvir Temperaturas</button>
       </div>
       <p id="status-temp" class="status-msg"></p>
 
@@ -269,8 +336,8 @@
               <th>Equipe</th>
               <th>Caixa A (Sem)</th>
               <th>Caixa B (Com)</th>
-              <th>ΔT Caixa</th>
-              <th>Água (Ti → Tf)</th>
+              <th>&Delta;T Caixa</th>
+              <th>Água (Ti &rarr; Tf)</th>
               <th>Calor Q (kcal)</th>
             </tr>
           </thead>
@@ -279,11 +346,10 @@
       </div>
     </div>
 
-    <!-- Bloco 3B: Energia Diária/Mensal vs. Economia Térmica Solar (Termolar) -->
     <div class="card">
       <h2>⚡ Consumo de Energia (Diário e Mensal) vs. Economia Solar Térmica</h2>
       <p>
-        Cadastre aparelhos (ex.: <strong>Chuveiro Elétrico</strong>), informe a <strong>potência (W)</strong>, <strong>número de pessoas</strong> e <strong>tempo de uso (min/dia)</strong>. O valor do <strong>kWh (R$)</strong> é buscado automaticamente da configuração/planilha.
+        Cadastre aparelhos (ex.: <strong>Chuveiro Elétrico</strong>), informe a <strong>potência (W)</strong>, <strong>número de pessoas</strong> e <strong>tempo de uso (min/dia)</strong>. O valor do <strong>kWh (R$)</strong> é buscado automaticamente da planilha/configuração.
       </p>
 
       <div class="grid-2">
@@ -321,8 +387,8 @@
       </div>
 
       <div class="linha-botoes">
-        <button class="btn" onclick="buscarTarifaAutomatica()">🔄 Buscar Valor do kWh</button>
-        <button class="btn btn-verde" onclick="adicionarAparelhoEnergia()">➕ Adicionar Aparelho e Calcular</button>
+        <button type="button" class="btn" onclick="buscarTarifaAutomatica()">🔄 Buscar Valor do kWh</button>
+        <button type="button" class="btn btn-verde" onclick="adicionarAparelhoEnergia()">➕ Adicionar Aparelho e Calcular</button>
       </div>
 
       <div class="tabela-responsiva">
@@ -357,25 +423,28 @@
     </div>
   </section>
 
-  <!-- ==================== ABA 4: AJUDA, FÓRMULAS & OBJETOS ==================== -->
+  <!-- ==================== ABA 4: AJUDA, FÓRMULAS, SHA-256 & OBJETOS ==================== -->
   <section id="aba-ajuda" class="tab-panel">
     <div class="card">
-      <h2>📘 Guia de Fórmulas, Física Térmica & Observações</h2>
+      <h2>📘 Guia de Fórmulas, Criptografia SHA-256 &amp; Física Térmica</h2>
       <ul class="lista-explicacao">
         <li>
-          <strong>Entropia de Senha:</strong> $C = N^L$ (total de combinações) e $H = L \cdot \log_2(C)$ (entropia em bits). Quanto maior $H$, mais difícil adivinhar por tentativa.
+          <strong>Criptografia Hash SHA-256 (Módulo de Segurança):</strong> O <em>Secure Hash Algorithm 256-bit</em> transforma qualquer senha digitada em uma impressão digital única de <strong>256 bits</strong> (64 caracteres hexadecimais). É uma função matemática <strong>unidirecional</strong>: não é possível reverter o hash para descobrir a senha original, protegendo as senhas padrão e dos usuários na tabela e na planilha.
         </li>
         <li>
-          <strong>Variação de Temperatura e Calor Sensível:</strong> $\Delta T = T_{\text{final}} - T_{\text{inicial}}$ e $Q = m \cdot c \cdot \Delta T$. Para a água, $c \approx 1\text{ kcal/kg}\cdot{}^\circ\text{C}$ (ou $1\text{ cal/g}\cdot{}^\circ\text{C}$).
+          <strong>Entropia de Senha:</strong> Total de combinações <strong>C = N<sup>L</sup></strong> e Entropia <strong>H = L &times; log<sub>2</sub>(N)</strong> (em bits). Quanto maior <strong>H</strong>, maior a resistência contra ataques de força bruta.
         </li>
         <li>
-          <strong>Aquecimento Solar (Garrafa PET + Mangueira Preta + Termossifão):</strong> A cor preta absorve radiação solar e transfere calor por <strong>condução</strong> para a mangueira e a água. A água aquecida fica menos densa e tende a subir, enquanto a água mais fria desce da caixa d'água/reservatório, estabelecendo a circulação por <strong>convecção térmica</strong>.
+          <strong>Variação de Temperatura e Calor Sensível:</strong> <strong>&Delta;T = T<sub>final</sub> &minus; T<sub>inicial</sub></strong> e <strong>Q = m &times; c &times; &Delta;T</strong> (para a água, <strong>c &approx; 1 kcal/kg&middot;&deg;C</strong>).
         </li>
         <li>
-          <strong>Isolamento Térmico (Caixa de Leite Aberta + Papel Alumínio entre Forro e Telha):</strong> O alumínio ajuda a refletir parte da <strong>irradiação térmica</strong> vinda da cobertura, reduzindo o ganho de calor no ambiente interno quando bem instalado com espaço de ar (sem encostar diretamente em superfícies quentes que conduzam calor para dentro).
+          <strong>Aquecimento Solar (Garrafa PET + Mangueira Preta + Termossifão):</strong> A mangueira preta absorve radiação solar e transfere calor por <strong>condução</strong> para a água. A água quente fica menos densa e sobe para o reservatório, enquanto a água fria desce da caixa d'água, criando circulação natural por <strong>convecção térmica</strong>.
         </li>
         <li>
-          <strong>Consumo de Energia Elétrica:</strong> $E_{\text{kWh}} = \frac{P_{(\text{W})} \cdot t_{(\text{horas})}}{1000}$ e Custo Mensal $= E_{\text{mensal}} \times \text{Tarifa}_{\text{kWh}}$.
+          <strong>Isolamento Térmico (Caixa de Leite Aberta + Papel Alumínio entre Forro e Telha):</strong> O alumínio reflete parte da <strong>irradiação térmica</strong> infravermelha da telha, reduzindo o aquecimento interno da maquete/residência.
+        </li>
+        <li>
+          <strong>Consumo de Energia Elétrica:</strong> <strong>E<sub>kWh</sub> = (P<sub>(W)</sub> &times; t<sub>(horas)</sub>) / 1000</strong> e Custo Mensal = <strong>E<sub>mensal</sub> &times; Tarifa<sub>kWh</sub></strong>.
         </li>
       </ul>
     </div>
@@ -397,8 +466,8 @@
         </div>
       </div>
       <div class="linha-botoes">
-        <button class="btn btn-verde" onclick="adicionarObjetoRA()">➕ Cadastrar Objeto na Tabela</button>
-        <button class="btn" onclick="restaurarObjetosPadrao()">♻️ Carregar Lista Pronta</button>
+        <button type="button" class="btn btn-verde" onclick="adicionarObjetoRA()">➕ Cadastrar Objeto na Tabela</button>
+        <button type="button" class="btn" onclick="restaurarObjetosPadrao()">♻️ Carregar Lista Pronta</button>
       </div>
 
       <div class="tabela-responsiva">
@@ -426,7 +495,9 @@
 
   <script src="https://vlibras.gov.br/app/vlibras-plugin.js"></script>
   <script>
-    new window.VLibras.Widget('https://vlibras.gov.br/app');
+    if (window.VLibras) {
+      new window.VLibras.Widget('https://vlibras.gov.br/app');
+    }
   </script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="app.js"></script>
