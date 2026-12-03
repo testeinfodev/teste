@@ -1,5 +1,5 @@
 // UTF-8 Encoding Guaranteed
-const URL_PLANILHA_API = "https://script.google.com/macros/s/AKfycbzYMlOmeTgGinTgrOMZesH3tfSCagB3iB91u4xAUUEACOnquTebNVh5fLuF-K3DOGAf/exec";
+const URL_PLANILHA_API = "https://script.google.com/macros/s/AKfycbxHDqZAp9ZJOjz1JjBc8nw2KtUhWSWY46vNsucYnrzKRxPwu60f5TtfIxPt5lyqnptf/exec";
 
 const STORAGE_KEYS = {
   PERFIL: "seliga_perfil_local_v2",
